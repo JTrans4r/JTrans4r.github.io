@@ -104,6 +104,7 @@
   .contact-bar{display:flex;align-items:center;gap:7px;margin-bottom:10px;}
   .contact-name{border:0;background:transparent;color:var(--text);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;padding:0 2px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .contact-name .caret{font-size:10px;color:var(--muted);margin-left:4px;}
+  .contact-bar .btn.small{width:auto;padding:6px 11px;font-size:12px;border-radius:9px;}
   .contact-list{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 2px;min-height:24px;}
   .contact-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;background:transparent;color:var(--muted);font-family:inherit;}
   .contact-chip.active{color:var(--text);border-color:var(--text);background:var(--chip-bg);font-weight:700;}
@@ -182,7 +183,8 @@
   <section class="card">
     <h2><span class="dot"></span>对方刚发来的消息</h2>
     <div class="contact-bar">
-      <button class="contact-name" id="contact-name" title="切换/新建聊天对象">＋ 新建对象<span class="caret">▾</span></button>
+      <button class="contact-name" id="contact-name" title="点击重命名">＋ 新建对象<span class="caret">▾</span></button>
+      <button class="btn small" id="btn-new-contact" title="新建聊天对象">＋ 新对象</button>
     </div>
     <div class="contact-list" id="contact-list"></div>
     <textarea id="their" rows="3" placeholder="把 TA 刚发的消息粘进来…&#10;例：这么晚了你怎么还不睡"></textarea>
@@ -415,8 +417,6 @@
     applyContactToForm(c);
     renderContacts();
     toast('已新建对象，点名字可以改名');
-    const n = $('#contact-name');
-    if (n && typeof n.focus === 'function') n.focus();
   }
   function ensureContact() {
     let c = currentContact();
@@ -752,8 +752,7 @@
     if (currentContact()) promptRenameContact();
     else newContact();
   });
-  // 长按对象名可新建（双击式）— 用 dblclick
-  $('#contact-name').addEventListener('dblclick', () => newContact());
+  $('#btn-new-contact').addEventListener('click', () => newContact());
   document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
     applyLength(el.dataset.length);
   }));
