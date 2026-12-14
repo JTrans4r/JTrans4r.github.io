@@ -18,7 +18,7 @@
     --bg:#000000; --bg2:#000000; --panel:#0e0e0e;
     --line:rgba(255,255,255,.22); --text:#ffffff; --muted:#9a9a9a;
     --accent:#ffffff; --accent-text:#000000;
-    --bg-glow:none;
+    --bg-glow:#000000;
     --input-bg:#000000; --pill-bg:#141414; --chip-bg:#141414;
     --card-grad:#0e0e0e;
     --btn-bg:#1f1f1f; --btn-text:#ffffff;
@@ -33,7 +33,7 @@
     --bg:#ffffff; --bg2:#ffffff; --panel:#f4f4f4;
     --line:rgba(0,0,0,.18); --text:#000000; --muted:#6b6b6b;
     --accent:#000000; --accent-text:#ffffff;
-    --bg-glow:none;
+    --bg-glow:#ffffff;
     --input-bg:#ffffff; --pill-bg:#eeeeee; --chip-bg:#eeeeee;
     --card-grad:#f4f4f4;
     --btn-bg:#e6e6e6; --btn-text:#000000;
@@ -45,6 +45,7 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
+  html{background:var(--bg-glow);}
   body{
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
     color:var(--text);
