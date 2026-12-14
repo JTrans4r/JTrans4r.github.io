@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -89,6 +89,17 @@
   .row-btns{display:flex;gap:9px;margin-top:13px;}
   .row-btns .btn.grow{flex:1;}
 
+  /* 温柔度滑块 */
+  .warmth-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;}
+  .warmth-label{font-size:12px;color:var(--muted);white-space:nowrap;}
+  .warmth-value{font-size:12px;color:var(--text);font-weight:700;white-space:nowrap;}
+  .warmth-range{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:4px 0 0;}
+  .warmth-range::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line);}
+  .warmth-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);margin-top:-8px;}
+  .warmth-range::-moz-range-track{height:4px;border-radius:2px;background:var(--line);}
+  .warmth-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);}
+  .warmth-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:-2px;}
+
   .thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
   .thumb{position:relative;width:68px;height:68px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--input-bg);}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -170,6 +181,13 @@
 
     <label>补充（可选）</label>
     <input type="text" id="note" placeholder="比如：刚加微信三天 / 想约她看电影">
+
+    <div class="warmth-row">
+      <span class="warmth-label">温柔度</span>
+      <span class="warmth-value" id="warmth-val">3 · 自然</span>
+    </div>
+    <input type="range" id="warmth" class="warmth-range" min="1" max="5" step="1" value="3" aria-label="温柔度">
+    <div class="warmth-scale"><span>直接</span><span>自然</span><span>很温柔</span></div>
 
     <div class="row-btns">
       <button class="btn primary grow" id="go">给我三个回复</button>
@@ -258,6 +276,29 @@
   }
   function apiKey() {
     return loadCfg().apiKey || '';
+  }
+
+  /* ---------- 温柔度 ---------- */
+  const WARMTH_KEY = 'dal-mobile-warmth';
+  const WARMTH_LABELS = { 1: '直接', 2: '随和', 3: '自然', 4: '体贴', 5: '很温柔' };
+  const WARMTH_PROMPTS = {
+    1: '【温柔度指引】用户把温柔度调到最低（1/5，直接）：回复要直率、干脆、少客套话、少修饰，不刻意哄人，但也不能失礼或冷淡过头。',
+    2: '【温柔度指引】温柔度 2/5（随和）：语气轻松随和，普通朋友式的自然交流，可以带点调侃。',
+    3: '【温柔度指引】温柔度 3/5（自然）：保持自然、平衡的语气，既不过分热情也不冷淡。',
+    4: '【温柔度指引】温柔度 4/5（体贴）：语气要更体贴、耐心，多照顾对方感受，可以多一点关心和回应。',
+    5: '【温柔度指引】温柔度最高（5/5，很温柔）：语气要非常温柔、耐心、包容，多用暖心的关心和安慰，但不要肉麻或油腻。',
+  };
+  function clampWarmth(v) { v = Number(v); return Number.isFinite(v) ? Math.min(5, Math.max(1, Math.round(v))) : 3; }
+  function currentWarmth() {
+    const el = $('#warmth');
+    return clampWarmth(el ? el.value : 3);
+  }
+  function applyWarmth(v) {
+    v = clampWarmth(v);
+    const el = $('#warmth');
+    const val = $('#warmth-val');
+    if (el) el.value = String(v);
+    if (val) val.textContent = v + ' · ' + (WARMTH_LABELS[v] || '自然');
   }
 
   /* ---------- 主题：白色 / 黑色 ---------- */
@@ -429,6 +470,7 @@
 
       // 3) 生成三个选项
       const isDs = /api\.deepseek\.com/i.test(base);
+      const warmth = currentWarmth();
       const payload = {
         model,
         stream: false,
@@ -436,7 +478,7 @@
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: lines.join('\n\n') },
+          { role: 'user', content: WARMTH_PROMPTS[warmth] + '\n\n' + lines.join('\n\n') },
         ],
       };
       if (isDs) payload.thinking = { type: 'disabled' };
@@ -517,6 +559,11 @@
   /* ---------- 事件 ---------- */
   $('#btn-theme').addEventListener('click', toggleTheme);
   $('#btn-setup').addEventListener('click', openSetup);
+  $('#warmth').addEventListener('input', () => {
+    const v = currentWarmth();
+    applyWarmth(v);
+    try { localStorage.setItem(WARMTH_KEY, String(v)); } catch { /* ignore */ }
+  });
   $('#s-cancel').addEventListener('click', closeSetup);
   $('#s-save').addEventListener('click', saveSetup);
   $('#setup-mask').addEventListener('click', closeSetup);
@@ -561,6 +608,9 @@
 
   /* ---------- 启动 ---------- */
   applyTheme(currentTheme());
+  let savedWarmth = 3;
+  try { savedWarmth = clampWarmth(localStorage.getItem(WARMTH_KEY)); } catch { /* ignore */ }
+  applyWarmth(savedWarmth);
   updateStatus();
   if (!apiKey()) {
     // 第一次打开自动弹设置
