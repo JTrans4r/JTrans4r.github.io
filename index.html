@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="聊天助手">
-<meta name="theme-color" content="#1b1430" id="theme-color">
+<meta name="theme-color" content="#000000" id="theme-color">
 <title>聊天助手</title>
 <script>
   // 尽早应用主题，避免首屏闪烁
@@ -14,31 +14,34 @@
 </script>
 <style>
   :root{
-    --bg:#120f1c; --bg2:#1b1430; --panel:rgba(255,255,255,.07);
-    --line:rgba(255,255,255,.14); --text:#f3effc; --muted:#b0a6cf;
-    --pink:#ff6fae; --purple:#9b6bff; --gold:#ffd36b; --green:#5ee39a; --red:#ff6b6b; --cyan:#57e6ff;
-    --bg-glow:radial-gradient(900px 500px at 90% -10%, rgba(155,107,255,.32), transparent 60%), radial-gradient(700px 500px at -10% 110%, rgba(255,111,174,.2), transparent 55%), linear-gradient(160deg,var(--bg),var(--bg2));
-    --input-bg:rgba(0,0,0,.3); --pill-bg:rgba(0,0,0,.25); --chip-bg:rgba(0,0,0,.22);
-    --card-grad:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
-    --btn-bg:rgba(255,255,255,.09); --btn-text:#fff;
-    --sheet-bg:linear-gradient(170deg,#271d44,#1a1430); --mask:rgba(8,6,16,.72);
-    --toast-bg:rgba(22,17,42,.97); --toast-text:#fff;
-    --grab-bg:rgba(255,255,255,.25);
-    --answer:#fff; --note:#ffb0a0; --read:#e6defb;
-  }
-  /* 白天模式：白色背景可自由切换 */
-  html[data-theme="light"]{
-    --bg:#ffffff; --bg2:#ffffff; --panel:#f6f6f7;
-    --line:rgba(0,0,0,.14); --text:#1c1b20; --muted:#6f6c7a;
-    --pink:#e2447f; --purple:#6a4fd8; --gold:#b07a00; --green:#17924a; --red:#d33; --cyan:#0a7ea8;
+    /* 黑色模式：纯黑白 */
+    --bg:#000000; --bg2:#000000; --panel:#0e0e0e;
+    --line:rgba(255,255,255,.22); --text:#ffffff; --muted:#9a9a9a;
+    --accent:#ffffff; --accent-text:#000000;
     --bg-glow:none;
-    --input-bg:#ffffff; --pill-bg:#efeff1; --chip-bg:#efeff1;
-    --card-grad:linear-gradient(135deg,#ffffff,#fafafb);
-    --btn-bg:#efeff1; --btn-text:#1c1b20;
-    --sheet-bg:linear-gradient(170deg,#ffffff,#f7f7f9); --mask:rgba(0,0,0,.35);
-    --toast-bg:rgba(25,24,30,.94); --toast-text:#fff;
-    --grab-bg:rgba(0,0,0,.18);
-    --answer:#1c1b20; --note:#a14a3a; --read:#3b3550;
+    --input-bg:#000000; --pill-bg:#141414; --chip-bg:#141414;
+    --card-grad:#0e0e0e;
+    --btn-bg:#1f1f1f; --btn-text:#ffffff;
+    --sheet-bg:#0e0e0e; --mask:rgba(0,0,0,.72);
+    --toast-bg:#1f1f1f; --toast-text:#ffffff;
+    --grab-bg:rgba(255,255,255,.35);
+    --answer:#ffffff; --note:#bdbdbd; --read:#e6e6e6;
+    --tag-bg:rgba(255,255,255,.12); --tag-text:#ffffff;
+  }
+  /* 白色模式：纯黑白 */
+  html[data-theme="light"]{
+    --bg:#ffffff; --bg2:#ffffff; --panel:#f4f4f4;
+    --line:rgba(0,0,0,.18); --text:#000000; --muted:#6b6b6b;
+    --accent:#000000; --accent-text:#ffffff;
+    --bg-glow:none;
+    --input-bg:#ffffff; --pill-bg:#eeeeee; --chip-bg:#eeeeee;
+    --card-grad:#f4f4f4;
+    --btn-bg:#e6e6e6; --btn-text:#000000;
+    --sheet-bg:#ffffff; --mask:rgba(0,0,0,.35);
+    --toast-bg:#111111; --toast-text:#ffffff;
+    --grab-bg:rgba(0,0,0,.25);
+    --answer:#000000; --note:#555555; --read:#262626;
+    --tag-bg:rgba(0,0,0,.08); --tag-text:#000000;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -53,16 +56,16 @@
   .app{max-width:620px;margin:0 auto;padding:14px 14px 40px;}
   header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
   .logo{display:flex;align-items:center;gap:9px;}
-  .logo .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,var(--pink),var(--purple));box-shadow:0 0 18px rgba(255,111,174,.45);}
+  .logo .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:var(--accent);color:var(--accent-text);}
   .logo h1{font-size:16px;margin:0;letter-spacing:.5px;}
   .logo p{margin:1px 0 0;font-size:10.5px;color:var(--muted);letter-spacing:1.5px;}
   .icon-btn{border:1px solid var(--line);background:var(--btn-bg);color:var(--text);border-radius:12px;padding:9px 10px;font-size:13px;font-family:inherit;font-weight:700;cursor:pointer;}
   .status{font-size:11.5px;padding:4px 10px;border-radius:999px;background:var(--pill-bg);border:1px solid var(--line);color:var(--muted);}
-  .status b{color:var(--green);font-weight:700;}
+  .status b{color:var(--text);font-weight:700;}
 
   .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;}
   .card h2{margin:0 0 9px;font-size:14px;display:flex;align-items:center;gap:7px;}
-  .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--pink);}
+  .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
   label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px;}
   textarea,input[type=text],input[type=password],input[type=number],select{
     font-family:inherit;font-size:16px; /* iOS 不缩放 */
@@ -71,12 +74,12 @@
     -webkit-appearance:none;appearance:none;
   }
   textarea{resize:none;line-height:1.65;}
-  textarea:focus,input:focus,select:focus{border-color:var(--purple);}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent);}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.65;margin:7px 0 0;}
 
   .btn{border:0;cursor:pointer;font-family:inherit;font-weight:700;font-size:15px;padding:13px 16px;border-radius:14px;color:var(--btn-text);background:var(--btn-bg);border:1px solid var(--line);width:100%;}
-  .btn.primary{color:#fff;}
-  .btn.primary{background:linear-gradient(135deg,var(--pink),var(--purple));border:0;box-shadow:0 10px 24px -12px var(--pink);}
+  .btn.primary{color:var(--accent-text);}
+  .btn.primary{background:var(--accent);border:1px solid var(--accent);}
   .btn:disabled{opacity:.45;}
   .btn.small{font-size:13px;padding:9px 12px;width:auto;}
   .btn.ghost{background:transparent;}
@@ -92,22 +95,20 @@
   .picker{flex:1;border:1px dashed var(--line);border-radius:12px;padding:12px 8px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer;}
   .picker:active{opacity:.7;}
 
-  .reading{font-size:13px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--purple);border-radius:0 10px 10px 0;padding:9px 11px;margin-bottom:10px;color:var(--read);}
-  .reading b{color:var(--purple);}
+  .reading{font-size:13px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:9px 11px;margin-bottom:10px;color:var(--read);}
+  .reading b{color:var(--accent);}
   .img-read{font-size:12px;color:var(--muted);line-height:1.65;background:var(--chip-bg);border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap;max-height:130px;overflow:auto;}
   .option{border:1px solid var(--line);border-radius:14px;padding:13px 13px 12px;margin-bottom:10px;background:var(--card-grad);animation:fadeUp .28s ease both;}
   .option .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;margin-bottom:7px;}
-  .option[data-style="稳妥"] .tag{background:rgba(87,230,255,.16);color:var(--cyan);}
-  .option[data-style="幽默"] .tag{background:rgba(255,211,107,.16);color:var(--gold);}
-  .option[data-style="直球"] .tag{background:rgba(255,111,174,.18);color:var(--pink);}
+  .option .tag{background:var(--tag-bg);color:var(--tag-text);}
   .option .text{font-size:16px;line-height:1.65;color:var(--answer);word-break:break-word;white-space:pre-wrap;}
   .option .why{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;}
   .option .note{font-size:11.5px;color:var(--note);margin-top:4px;line-height:1.55;}
   .option .copy{margin-top:9px;display:flex;gap:7px;}
   @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  .spinner{width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--pink);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px;margin-right:7px;}
+  .spinner{width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px;margin-right:7px;}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .error{color:var(--red);font-size:13px;line-height:1.7;background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);border-radius:10px;padding:10px 12px;}
+  .error{color:var(--text);font-size:13px;line-height:1.7;background:var(--chip-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;}
   .empty{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;padding:20px 6px;}
 
   /* 底部弹层 */
@@ -176,7 +177,7 @@
   </section>
 
   <section class="card">
-    <h2><span class="dot" style="background:var(--gold)"></span>推荐回复（三选一）</h2>
+    <h2><span class="dot"></span>推荐回复（三选一）</h2>
     <div id="result"><div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div></div>
   </section>
 </div>
@@ -268,7 +269,7 @@
     const btn = $('#btn-theme');
     if (btn) btn.textContent = t === 'light' ? '🌙' : '☀️';
     const meta = $('#theme-color');
-    if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#1b1430');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#000000');
   }
   function toggleTheme() {
     const next = currentTheme() === 'light' ? 'dark' : 'light';
