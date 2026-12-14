@@ -100,6 +100,24 @@
   .warmth-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);}
   .warmth-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:-2px;}
 
+  /* 聊天对象栏 */
+  .contact-bar{display:flex;align-items:center;gap:7px;margin-bottom:10px;}
+  .contact-name{border:0;background:transparent;color:var(--text);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;padding:0 2px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .contact-name .caret{font-size:10px;color:var(--muted);margin-left:4px;}
+  .contact-list{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 2px;min-height:24px;}
+  .contact-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;background:transparent;color:var(--muted);font-family:inherit;}
+  .contact-chip.active{color:var(--text);border-color:var(--text);background:var(--chip-bg);font-weight:700;}
+  .contact-chip .del{color:var(--muted);font-size:11px;margin-left:2px;}
+  .contact-empty{font-size:11.5px;color:var(--muted);padding:4px 2px;}
+
+  /* 回复长度选择 */
+  .length-row{display:flex;align-items:center;gap:7px;margin-top:9px;flex-wrap:wrap;}
+  .length-row .llabel{font-size:12px;color:var(--muted);white-space:nowrap;}
+  .seg{border:1px solid var(--line);border-radius:9px;padding:6px 11px;font-size:12px;cursor:pointer;color:var(--muted);background:transparent;font-family:inherit;}
+  .seg.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700;}
+  .shortcut-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .shortcut{font-size:11.5px;border:1px dashed var(--line);border-radius:8px;padding:4px 9px;color:var(--muted);cursor:pointer;font-family:inherit;background:transparent;}
+
   .thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
   .thumb{position:relative;width:68px;height:68px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--input-bg);}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -163,6 +181,10 @@
 
   <section class="card">
     <h2><span class="dot"></span>对方刚发来的消息</h2>
+    <div class="contact-bar">
+      <button class="contact-name" id="contact-name" title="切换/新建聊天对象">＋ 新建对象<span class="caret">▾</span></button>
+    </div>
+    <div class="contact-list" id="contact-list"></div>
     <textarea id="their" rows="3" placeholder="把 TA 刚发的消息粘进来…&#10;例：这么晚了你怎么还不睡"></textarea>
 
     <label>之前的聊天记录（可选，越全越准）</label>
@@ -188,6 +210,18 @@
     </div>
     <input type="range" id="warmth" class="warmth-range" min="1" max="5" step="1" value="3" aria-label="温柔度">
     <div class="warmth-scale"><span>直接</span><span>自然</span><span>很温柔</span></div>
+
+    <div class="length-row">
+      <span class="llabel">回复长度</span>
+      <button class="seg" data-length="short">短句</button>
+      <button class="seg active" data-length="medium">适中</button>
+      <button class="seg" data-length="long">长句</button>
+    </div>
+    <div class="shortcut-row">
+      <button class="shortcut" data-shortcut="不同意 / 委婉拒绝">需要委婉拒绝？</button>
+      <button class="shortcut" data-shortcut="约 TA 出来见面">想约 TA 出来？</button>
+      <button class="shortcut" data-shortcut="安慰 TA">TA 在难过？</button>
+    </div>
 
     <div class="row-btns">
       <button class="btn primary grow" id="go">给我三个回复</button>
@@ -299,6 +333,158 @@
     const val = $('#warmth-val');
     if (el) el.value = String(v);
     if (val) val.textContent = v + ' · ' + (WARMTH_LABELS[v] || '自然');
+  }
+
+  /* ---------- 聊天对象 ---------- */
+  const CONTACTS_KEY = 'dal-mobile-contacts-v1';
+  function loadContactsData() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CONTACTS_KEY) || 'null');
+      if (d && typeof d === 'object') { d.contacts = d.contacts || {}; d.activeId = d.activeId || ''; return d; }
+    } catch { /* ignore */ }
+    return { contacts: {}, activeId: '' };
+  }
+  function saveContactsData(d) { try { localStorage.setItem(CONTACTS_KEY, JSON.stringify(d)); } catch { /* ignore */ } }
+  function makeContactId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function currentContact() {
+    const d = loadContactsData();
+    return d.activeId ? (d.contacts[d.activeId] || null) : null;
+  }
+  function createContact(name) {
+    const d = loadContactsData();
+    const id = makeContactId();
+    d.contacts[id] = { name: name || '未命名对象', note: '', history: '', updatedAt: Date.now() };
+    d.activeId = id;
+    saveContactsData(d);
+    return d.contacts[id];
+  }
+  function updateContactName(name) {
+    const d = loadContactsData();
+    if (!d.activeId || !d.contacts[d.activeId]) return;
+    d.contacts[d.activeId].name = name || '未命名对象';
+    d.contacts[d.activeId].updatedAt = Date.now();
+    saveContactsData(d);
+    renderContacts();
+  }
+  function applyContactToForm(c) {
+    $('#history').value = c.history || '';
+    $('#note').value = c.note || '';
+  }
+  function saveCurrentToContact() {
+    const d = loadContactsData();
+    if (!d.activeId || !d.contacts[d.activeId]) return;
+    d.contacts[d.activeId].history = $('#history').value;
+    d.contacts[d.activeId].note = $('#note').value;
+    d.contacts[d.activeId].updatedAt = Date.now();
+    saveContactsData(d);
+  }
+  function selectContact(id) {
+    saveCurrentToContact();
+    const d = loadContactsData();
+    if (!d.contacts[id]) return;
+    d.activeId = id;
+    saveContactsData(d);
+    applyContactToForm(d.contacts[id]);
+    renderContacts();
+  }
+  function deleteContact(id) {
+    const d = loadContactsData();
+    if (!d.contacts[id]) return;
+    if (typeof confirm === 'function' && !confirm('删除聊天对象「' + (d.contacts[id].name || '未命名') + '」及其记录？')) return;
+    delete d.contacts[id];
+    if (d.activeId === id) {
+      const ids = Object.keys(d.contacts);
+      d.activeId = ids[0] || '';
+      if (d.activeId) applyContactToForm(d.contacts[d.activeId]);
+      else { $('#history').value = ''; $('#note').value = ''; }
+    }
+    saveContactsData(d);
+    renderContacts();
+    toast('已删除');
+  }
+  function uniqueName() {
+    const d = loadContactsData();
+    let n = Object.keys(d.contacts).length + 1;
+    let name = '对象' + n;
+    while (Object.values(d.contacts).some(c => c.name === name)) name = '对象' + (++n);
+    return name;
+  }
+  function newContact() {
+    saveCurrentToContact();
+    const c = createContact(uniqueName());
+    applyContactToForm(c);
+    renderContacts();
+    toast('已新建对象，点名字可以改名');
+    const n = $('#contact-name');
+    if (n && typeof n.focus === 'function') n.focus();
+  }
+  function ensureContact() {
+    let c = currentContact();
+    if (c) return c;
+    c = createContact('对象1');
+    renderContacts();
+    return c;
+  }
+  function promptRenameContact() {
+    const c = currentContact();
+    if (!c) { newContact(); return; }
+    if (typeof prompt !== 'function') return;
+    const name = prompt('给这个聊天对象起个名字：', c.name || '');
+    if (name === null) return;
+    updateContactName(name.trim() || '未命名对象');
+    toast('已改名');
+  }
+  function renderContacts() {
+    const d = loadContactsData();
+    const list = $('#contact-list');
+    const ids = Object.keys(d.contacts);
+    const nameBtn = $('#contact-name');
+    if (ids.length === 0) {
+      list.innerHTML = '<div class="contact-empty">还没有对象：直接开始聊天会自动建一个，或点上方「＋ 新建对象」</div>';
+      nameBtn.textContent = '＋ 新建对象 ▾';
+      return;
+    }
+    list.innerHTML = ids.map(id => {
+      const c = d.contacts[id];
+      return '<button class="contact-chip' + (id === d.activeId ? ' active' : '') + '" data-id="' + id + '">' + escapeHtml(c.name || '未命名') +
+        '<span class="del" data-del="' + id + '" title="删除">✕</span></button>';
+    }).join('');
+    list.querySelectorAll('.contact-chip').forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        if (e.target && e.target.dataset && e.target.dataset.del) { deleteContact(e.target.dataset.del); return; }
+        selectContact(chip.dataset.id);
+      });
+    });
+    const active = d.activeId ? d.contacts[d.activeId] : null;
+    if (active) nameBtn.textContent = (active.name || '未命名对象') + ' ▾';
+    else nameBtn.textContent = '＋ 新建对象 ▾';
+  }
+  // 输入变化时自动保存到当前对象（防抖）
+  let saveTimer = null;
+  function autoSaveContact() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (!currentContact()) ensureContact();
+      saveCurrentToContact();
+    }, 400);
+  }
+
+  /* ---------- 回复长度 ---------- */
+  const LENGTH_KEY = 'dal-mobile-length';
+  const LENGTH_LABELS = { short: '短句', medium: '适中', long: '长句' };
+  const LENGTH_PROMPTS = {
+    short: '【回复长度】用户选择了「短句」：每条回复控制在 2～12 个字，像微信里随手发的一句话，不要标点堆砌，不要把多条消息写成一段。',
+    medium: '【回复长度】用户选择了「适中」：每条回复控制在 10～30 个字，自然口语，一条能直接发出去。',
+    long: '【回复长度】用户选择了「长句」：每条回复控制在 30～60 个字，可以有两小句，但仍然是能一次发出去的一条消息，不要像写信。',
+  };
+  function clampLength(v) { return ['short', 'medium', 'long'].includes(v) ? v : 'medium'; }
+  function currentLength() {
+    try { return clampLength(localStorage.getItem(LENGTH_KEY) || 'medium'); } catch { return 'medium'; }
+  }
+  function applyLength(v) {
+    v = clampLength(v);
+    document.querySelectorAll('.seg').forEach(el => el.classList.toggle('active', el.dataset.length === v));
+    try { localStorage.setItem(LENGTH_KEY, v); } catch { /* ignore */ }
   }
 
   /* ---------- 主题：白色 / 黑色 ---------- */
@@ -463,6 +649,8 @@
 
       // 2) 组装内容
       const lines = [];
+      const contact = currentContact();
+      if (contact && contact.name) lines.push('【聊天对象】' + contact.name);
       if (history) lines.push('【之前的聊天记录】\n' + history);
       const msgText = [their, ...imageTexts.map((t, i) => '【图片' + (i + 1) + '】' + t)].filter(Boolean).join('\n');
       if (msgText) lines.push('【对方刚发来的消息】\n' + msgText);
@@ -471,6 +659,7 @@
       // 3) 生成三个选项
       const isDs = /api\.deepseek\.com/i.test(base);
       const warmth = currentWarmth();
+      const length = currentLength();
       const payload = {
         model,
         stream: false,
@@ -478,7 +667,7 @@
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: WARMTH_PROMPTS[warmth] + '\n\n' + lines.join('\n\n') },
+          { role: 'user', content: WARMTH_PROMPTS[warmth] + '\n\n' + LENGTH_PROMPTS[length] + '\n\n' + lines.join('\n\n') },
         ],
       };
       if (isDs) payload.thinking = { type: 'disabled' };
@@ -498,6 +687,8 @@
           h.value = (h.value.trim() ? h.value.trim() + '\n' : '') + line;
         }
       }
+      // 保存到当前聊天对象
+      saveCurrentToContact();
     } catch (err) {
       const m = err.name === 'AbortError' ? '请求超时了，检查网络后重试。' : (err.message || '出错了');
       const hint = /Failed to fetch|NetworkError|load failed/i.test(m)
@@ -557,6 +748,24 @@
   }
 
   /* ---------- 事件 ---------- */
+  $('#contact-name').addEventListener('click', () => {
+    if (currentContact()) promptRenameContact();
+    else newContact();
+  });
+  // 长按对象名可新建（双击式）— 用 dblclick
+  $('#contact-name').addEventListener('dblclick', () => newContact());
+  document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
+    applyLength(el.dataset.length);
+  }));
+  document.querySelectorAll('.shortcut').forEach(el => el.addEventListener('click', () => {
+    const n = $('#note');
+    const v = (n.value || '').trim();
+    n.value = v ? v + '；' + el.dataset.shortcut : el.dataset.shortcut;
+    toast('已填入补充信息，可修改后生成');
+  }));
+  ['#history', '#note'].forEach(sel => $(sel).addEventListener('input', autoSaveContact));
+  $('#history').addEventListener('blur', saveCurrentToContact);
+  $('#note').addEventListener('blur', saveCurrentToContact);
   $('#btn-theme').addEventListener('click', toggleTheme);
   $('#btn-setup').addEventListener('click', openSetup);
   $('#warmth').addEventListener('input', () => {
@@ -611,6 +820,12 @@
   let savedWarmth = 3;
   try { savedWarmth = clampWarmth(localStorage.getItem(WARMTH_KEY)); } catch { /* ignore */ }
   applyWarmth(savedWarmth);
+  applyLength(currentLength());
+  renderContacts();
+  (function initContact() {
+    const d = loadContactsData();
+    if (d.activeId && d.contacts[d.activeId]) applyContactToForm(d.contacts[d.activeId]);
+  })();
   updateStatus();
   if (!apiKey()) {
     // 第一次打开自动弹设置
