@@ -134,9 +134,11 @@
   .thumb{position:relative;width:68px;height:68px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--input-bg);}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
   .thumb .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;border:0;cursor:pointer;font-size:12px;line-height:1;padding:0;}
-  .pickers{display:flex;gap:8px;margin-top:9px;}
-  .picker{flex:1;border:1px dashed var(--line);border-radius:12px;padding:12px 8px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer;}
+  .note-shot-row{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:start;}
+  .note-shot-row .shot-field{min-width:0;}
+  .picker{border:1px dashed var(--line);border-radius:12px;padding:12px 8px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer;}
   .picker:active{opacity:.7;}
+  .shot-field .picker{display:flex;align-items:center;justify-content:center;min-height:45px;}
 
   .reading{font-size:13px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:9px 11px;margin-bottom:10px;color:var(--read);}
   .reading b{color:var(--accent);}
@@ -246,19 +248,18 @@
       <label>之前的聊天记录（可选，越全越准）</label>
       <textarea id="history" rows="4" placeholder="一行一条，或整段粘贴&#10;TA：今天好累啊&#10;我：怎么了"></textarea>
 
-      <label>截图 / 表情包（可选）</label>
-      <div class="thumbs" id="thumbs"></div>
-      <div class="pickers">
-        <div class="picker" id="pick-photo">🖼️ 截图/相册</div>
-        <div class="picker" id="pick-camera">📷 拍照</div>
-        <div class="picker" id="pick-paste">📋 粘贴</div>
+      <div class="note-shot-row">
+        <div class="note-field">
+          <label>补充（可选）</label>
+          <input type="text" id="note" placeholder="比如：刚加微信三天 / 想约她看电影">
+        </div>
+        <div class="shot-field">
+          <label>截图（可选）</label>
+          <div class="picker" id="pick-photo">🖼️ 截图</div>
+          <input type="file" id="file-photo" accept="image/*" multiple hidden>
+        </div>
       </div>
-      <input type="file" id="file-photo" accept="image/*" multiple hidden>
-      <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
-      <textarea id="paste-box" rows="1" class="hidden" placeholder="" aria-label="粘贴区"></textarea>
-
-      <label>补充（可选）</label>
-      <input type="text" id="note" placeholder="比如：刚加微信三天 / 想约她看电影">
+      <div class="thumbs" id="thumbs"></div>
 
       <div class="warmth-row">
         <span class="warmth-label">温柔度</span>
@@ -315,7 +316,7 @@
   <h2>使用说明</h2>
   <p class="hint" style="line-height:1.85;">
     ① 先填好接口和 Key（只需填一次）<br>
-    ② 把 TA 的话 / 截图 / 聊天记录贴进来，点「给我三个回复」<br>
+    ② 把 TA 的话 / 聊天记录贴进来，或选一张截图，点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
     ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；点「安装」或地址栏的安装图标可像 App 一样打开<br>
     ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」
@@ -912,35 +913,7 @@
   $('#s-save').addEventListener('click', saveSetup);
   $('#setup-mask').addEventListener('click', closeSetup);
   $('#pick-photo').addEventListener('click', () => $('#file-photo').click());
-  $('#pick-camera').addEventListener('click', () => $('#file-camera').click());
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-  $('#file-camera').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-  // 粘贴：让隐藏的输入框获得焦点，iOS 键盘弹出后可长按粘贴截图
-  $('#pick-paste').addEventListener('click', () => {
-    const box = $('#paste-box');
-    box.classList.remove('hidden');
-    box.value = '';
-    box.style.position = 'fixed'; box.style.left = '-999px'; box.style.top = '0'; box.style.opacity = '0.01';
-    box.focus();
-    setTimeout(() => { box.classList.add('hidden'); box.blur(); }, 12000);
-    toast('键盘弹出后长按输入框 → 粘贴，即可把截图贴进来');
-  });
-  $('#paste-box').addEventListener('paste', (e) => {
-    const items = (e.clipboardData && e.clipboardData.items) || [];
-    let got = false;
-    Array.from(items).forEach((it) => {
-      if (it.type && it.type.startsWith('image/')) {
-        const f = it.getAsFile && it.getAsFile();
-        if (f) {
-          const rd = new FileReader();
-          rd.onload = () => { images.push({ id: 'i' + (++seq), dataUrl: rd.result }); renderThumbs(); };
-          rd.readAsDataURL(f);
-          got = true;
-        }
-      }
-    });
-    if (got) { e.preventDefault(); toast('已添加截图'); }
-  });
   $('#go').addEventListener('click', generate);
   $('#clear').addEventListener('click', () => {
     $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
