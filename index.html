@@ -7,11 +7,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="聊天助手">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000" id="theme-color">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <title>聊天助手</title>
 <script>
-  // 尽早应用主题，避免首屏闪烁
-  (function(){ try { var t = localStorage.getItem('dal-mobile-theme'); if (t === 'light') document.documentElement.setAttribute('data-theme','light'); } catch(e){} })();
+  // 尽早应用主题，避免首屏闪烁；识别小窗模式
+  (function(){
+    try {
+      var t = localStorage.getItem('dal-mobile-theme');
+      if (t === 'light') document.documentElement.setAttribute('data-theme','light');
+      if (new URLSearchParams(location.search).has('pip')) document.documentElement.classList.add('pip-mode');
+    } catch(e){}
+  })();
 </script>
 <style>
   :root{
@@ -66,6 +75,8 @@
   .status b{color:var(--text);font-weight:700;}
 
   .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;}
+  .grid{display:flex;flex-direction:column;gap:12px;}
+  .grid .card{margin-bottom:0;}
   .card h2{margin:0 0 9px;font-size:14px;display:flex;align-items:center;gap:7px;}
   .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
   label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px;}
@@ -161,6 +172,45 @@
   .toast.show{opacity:1;transform:translate(-50%,0);}
   .tiny{font-size:11px;color:var(--muted);}
   .hidden{display:none !important;}
+
+  /* 窄屏不显示小窗按钮，避免手机头部拥挤 */
+  @media (max-width: 699px){
+    #btn-pip{display:none !important;}
+  }
+  @media (max-width: 520px){
+    #status{display:none !important;}
+  }
+  /* 电脑/平板：宽屏下左右两栏 */
+  @media (min-width: 700px){
+    .app{max-width:720px;}
+  }
+  @media (min-width: 1000px){
+    .app{max-width:1240px;padding:22px 26px 40px;}
+    header{margin-bottom:16px;}
+    .logo h1{font-size:18px;}
+    .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start;}
+    .result-card{position:sticky;top:18px;max-height:calc(100vh - 100px);overflow:auto;}
+    textarea{font-size:15px;}
+    .sheet{max-width:560px;}
+  }
+  .footer-help{text-align:center;margin-top:14px;}
+  .footer-help button{border:0;background:transparent;color:var(--muted);font-size:12px;font-family:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+
+  /* 置顶小窗（Document Picture-in-Picture）里的紧凑布局 */
+  html.pip-mode p, html.pip-mode div{scrollbar-width:thin;}
+  html.pip-mode .app{max-width:none;padding:8px 8px 14px;}
+  html.pip-mode header{display:none;}
+  html.pip-mode .pip-hide{display:none !important;}
+  html.pip-mode .grid{display:block;}
+  html.pip-mode .grid .card{margin-bottom:8px;padding:10px;border-radius:14px;}
+  html.pip-mode .result-card{position:static;max-height:none;overflow:visible;}
+  html.pip-mode .card h2{font-size:13px;margin-bottom:7px;}
+  html.pip-mode textarea{font-size:15px;padding:9px 10px;}
+  html.pip-mode #their{min-height:72px;}
+  html.pip-mode .row-btns{margin-top:9px;}
+  html.pip-mode .btn{font-size:14px;padding:10px 12px;}
+  html.pip-mode .option .text{font-size:15px;}
+  html.pip-mode .sheet{max-width:none;width:100%;}
 </style>
 </head>
 <body>
@@ -173,69 +223,76 @@
         <p>三选一 · 直接可发</p>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:6px;">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
       <span class="status" id="status">检查中…</span>
+      <button class="icon-btn hidden" id="btn-install" title="安装到桌面">安装</button>
+      <button class="icon-btn hidden" id="btn-pip" title="打开置顶小窗（Chrome / Edge 桌面版）">小窗</button>
       <button class="icon-btn" id="btn-theme" title="切换白天/夜间" aria-label="切换白天或夜间模式">☀️</button>
       <button class="icon-btn" id="btn-setup">⚙️</button>
     </div>
   </header>
 
-  <section class="card">
+  <div class="grid">
+  <section class="card input-card">
     <h2><span class="dot"></span>对方刚发来的消息</h2>
-    <div class="contact-bar">
+    <div class="contact-bar pip-hide">
       <button class="contact-name" id="contact-name" title="点击重命名">＋ 新建对象<span class="caret">▾</span></button>
       <button class="btn small" id="btn-new-contact" title="新建聊天对象">＋ 新对象</button>
     </div>
-    <div class="contact-list" id="contact-list"></div>
+    <div class="contact-list pip-hide" id="contact-list"></div>
     <textarea id="their" rows="3" placeholder="把 TA 刚发的消息粘进来…&#10;例：这么晚了你怎么还不睡"></textarea>
 
-    <label>之前的聊天记录（可选，越全越准）</label>
-    <textarea id="history" rows="4" placeholder="一行一条，或整段粘贴&#10;TA：今天好累啊&#10;我：怎么了"></textarea>
+    <div class="pip-hide">
+      <label>之前的聊天记录（可选，越全越准）</label>
+      <textarea id="history" rows="4" placeholder="一行一条，或整段粘贴&#10;TA：今天好累啊&#10;我：怎么了"></textarea>
 
-    <label>截图 / 表情包（可选）</label>
-    <div class="thumbs" id="thumbs"></div>
-    <div class="pickers">
-      <div class="picker" id="pick-photo">🖼️ 截图/相册</div>
-      <div class="picker" id="pick-camera">📷 拍照</div>
-      <div class="picker" id="pick-paste">📋 粘贴</div>
-    </div>
-    <input type="file" id="file-photo" accept="image/*" multiple hidden>
-    <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
-    <textarea id="paste-box" rows="1" class="hidden" placeholder="" aria-label="粘贴区"></textarea>
+      <label>截图 / 表情包（可选）</label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="pickers">
+        <div class="picker" id="pick-photo">🖼️ 截图/相册</div>
+        <div class="picker" id="pick-camera">📷 拍照</div>
+        <div class="picker" id="pick-paste">📋 粘贴</div>
+      </div>
+      <input type="file" id="file-photo" accept="image/*" multiple hidden>
+      <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+      <textarea id="paste-box" rows="1" class="hidden" placeholder="" aria-label="粘贴区"></textarea>
 
-    <label>补充（可选）</label>
-    <input type="text" id="note" placeholder="比如：刚加微信三天 / 想约她看电影">
+      <label>补充（可选）</label>
+      <input type="text" id="note" placeholder="比如：刚加微信三天 / 想约她看电影">
 
-    <div class="warmth-row">
-      <span class="warmth-label">温柔度</span>
-      <span class="warmth-value" id="warmth-val">3 · 自然</span>
-    </div>
-    <input type="range" id="warmth" class="warmth-range" min="1" max="5" step="1" value="3" aria-label="温柔度">
-    <div class="warmth-scale"><span>直接</span><span>自然</span><span>很温柔</span></div>
+      <div class="warmth-row">
+        <span class="warmth-label">温柔度</span>
+        <span class="warmth-value" id="warmth-val">3 · 自然</span>
+      </div>
+      <input type="range" id="warmth" class="warmth-range" min="1" max="5" step="1" value="3" aria-label="温柔度">
+      <div class="warmth-scale"><span>直接</span><span>自然</span><span>很温柔</span></div>
 
-    <div class="length-row">
-      <span class="llabel">回复长度</span>
-      <button class="seg" data-length="short">短句</button>
-      <button class="seg active" data-length="medium">适中</button>
-      <button class="seg" data-length="long">长句</button>
-    </div>
-    <div class="shortcut-row">
-      <button class="shortcut" data-shortcut="不同意 / 委婉拒绝">需要委婉拒绝？</button>
-      <button class="shortcut" data-shortcut="约 TA 出来见面">想约 TA 出来？</button>
-      <button class="shortcut" data-shortcut="安慰 TA">TA 在难过？</button>
+      <div class="length-row">
+        <span class="llabel">回复长度</span>
+        <button class="seg" data-length="short">短句</button>
+        <button class="seg active" data-length="medium">适中</button>
+        <button class="seg" data-length="long">长句</button>
+      </div>
+      <div class="shortcut-row">
+        <button class="shortcut" data-shortcut="不同意 / 委婉拒绝">需要委婉拒绝？</button>
+        <button class="shortcut" data-shortcut="约 TA 出来见面">想约 TA 出来？</button>
+        <button class="shortcut" data-shortcut="安慰 TA">TA 在难过？</button>
+      </div>
     </div>
 
     <div class="row-btns">
       <button class="btn primary grow" id="go">给我三个回复</button>
       <button class="btn ghost small" id="clear" style="flex:0 0 auto;">清空</button>
     </div>
-    <p class="hint">聊天记录只在你点「给我三个回复」时发给模型；截图会先识别成文字再加入判断。</p>
+    <p class="hint pip-hide">聊天记录只在你点「给我三个回复」时发给模型；截图会先识别成文字再加入判断。</p>
   </section>
 
-  <section class="card">
+  <section class="card result-card">
     <h2><span class="dot"></span>推荐回复（三选一）</h2>
     <div id="result"><div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div></div>
   </section>
+  </div>
+  <div class="footer-help pip-hide"><button id="btn-help" type="button">使用说明 · 安装到桌面</button></div>
 </div>
 
 <!-- 设置弹层 -->
@@ -257,16 +314,17 @@
   </div>
 </div>
 
-<!-- 分享弹层 -->
+<!-- 使用说明弹层 -->
 <div class="sheet-mask" id="share-mask"></div>
 <div class="sheet" id="share-sheet">
   <div class="grab"></div>
-  <h2>这个页面怎么用</h2>
+  <h2>使用说明</h2>
   <p class="hint" style="line-height:1.85;">
     ① 先点右上角 ⚙️ 填好接口和 Key（只需填一次）<br>
     ② 把 TA 的话 / 截图 / 聊天记录贴进来，点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
-    ④ Safari 里点「分享」→「添加到主屏幕」，可像 App 一样打开
+    ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；点「安装到桌面」或地址栏的安装图标可像 App 一样打开<br>
+    ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」
   </p>
   <div class="actions">
     <button class="btn primary" id="share-close">知道了</button>
@@ -280,6 +338,7 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const CARS_KEY = 'dal-mobile-cfg-v1';
+  const IS_PIP = new URLSearchParams(location.search).has('pip');
 
   let images = [];   // { id, dataUrl }
   let seq = 0;
@@ -324,7 +383,11 @@
     4: '【温柔度指引】温柔度 4/5（体贴）：语气要更体贴、耐心，多照顾对方感受，可以多一点关心和回应。',
     5: '【温柔度指引】温柔度最高（5/5，很温柔）：语气要非常温柔、耐心、包容，多用暖心的关心和安慰，但不要肉麻或油腻。',
   };
-  function clampWarmth(v) { v = Number(v); return Number.isFinite(v) ? Math.min(5, Math.max(1, Math.round(v))) : 3; }
+  function clampWarmth(v) {
+    if (v === null || v === undefined || v === '') return 3;
+    v = Number(v);
+    return Number.isFinite(v) ? Math.min(5, Math.max(1, Math.round(v))) : 3;
+  }
   function currentWarmth() {
     const el = $('#warmth');
     return clampWarmth(el ? el.value : 3);
@@ -433,6 +496,15 @@
     if (name === null) return;
     updateContactName(name.trim() || '未命名对象');
     toast('已改名');
+  }
+  function syncContactsFromStorage() {
+    const d = loadContactsData();
+    renderContacts();
+    const active = d.activeId && d.contacts[d.activeId] ? d.contacts[d.activeId] : null;
+    if (!active) return;
+    const focused = document.activeElement;
+    if (focused === $('#history') || focused === $('#note')) return; // 正在输入时不打断
+    applyContactToForm(active);
   }
   function renderContacts() {
     const d = loadContactsData();
@@ -747,7 +819,80 @@
     ta.remove();
   }
 
+  /* ---------- 置顶小窗（Document Picture-in-Picture） ---------- */
+  let pipWin = null;
+  function pipSupported() { return 'documentPictureInPicture' in window; }
+  async function openPip() {
+    if (!pipSupported()) { toast('当前浏览器不支持置顶小窗，请用电脑版 Chrome / Edge'); return; }
+    if (pipWin && !pipWin.closed) {
+      try { pipWin.focus(); } catch { /* ignore */ }
+      return;
+    }
+    try {
+      const win = await window.documentPictureInPicture.requestWindow({ width: 400, height: 660 });
+      pipWin = win;
+      const doc = win.document;
+      doc.title = '聊天助手 · 小窗';
+      doc.documentElement.lang = 'zh-CN';
+      const bgStyle = doc.createElement('style');
+      bgStyle.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:' + (currentTheme() === 'light' ? '#ffffff' : '#000000') + ';}';
+      doc.head.appendChild(bgStyle);
+      const frame = doc.createElement('iframe');
+      frame.src = new URL('./index.html?pip=1', location.href).href;
+      frame.title = '聊天助手';
+      frame.style.cssText = 'border:0;width:100%;height:100%;display:block;';
+      doc.body.style.cssText = 'margin:0;height:100%;overflow:hidden;';
+      doc.body.appendChild(frame);
+      win.addEventListener('pagehide', () => {
+        pipWin = null;
+        const btn = $('#btn-pip');
+        if (btn) btn.textContent = '小窗';
+      });
+      const btn = $('#btn-pip');
+      if (btn) btn.textContent = '小窗已开';
+      toast('小窗已打开：可拖动移动，关闭本页也会关闭小窗');
+    } catch (e) {
+      toast('小窗打开失败：' + ((e && e.message) || e));
+    }
+  }
+
+  /* ---------- 安装到桌面（PWA） ---------- */
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    const b = $('#btn-install');
+    if (b) b.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    const b = $('#btn-install');
+    if (b) b.classList.add('hidden');
+    toast('已安装到桌面');
+  });
+
+  /* ---------- 跨窗口同步（主页面与置顶小窗共用本地存储） ---------- */
+  window.addEventListener('storage', (e) => {
+    if (!e.key) return;
+    if (e.key === THEME_KEY) applyTheme(currentTheme());
+    else if (e.key === WARMTH_KEY) applyWarmth(clampWarmth(localStorage.getItem(WARMTH_KEY)));
+    else if (e.key === LENGTH_KEY) applyLength(currentLength());
+    else if (e.key === CARS_KEY) updateStatus();
+    else if (e.key === CONTACTS_KEY) syncContactsFromStorage();
+  });
+
   /* ---------- 事件 ---------- */
+  $('#btn-pip').addEventListener('click', openPip);
+  $('#btn-install').addEventListener('click', async () => {
+    if (!deferredInstall) {
+      toast('请用浏览器菜单里的「安装应用 / 添加到主屏幕」');
+      return;
+    }
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch { /* ignore */ }
+    deferredInstall = null;
+    $('#btn-install').classList.add('hidden');
+  });
   $('#contact-name').addEventListener('click', () => {
     if (currentContact()) promptRenameContact();
     else newContact();
@@ -813,6 +958,7 @@
   });
   $('#share-mask').addEventListener('click', () => { $('#share-mask').classList.remove('show'); $('#share-sheet').classList.remove('show'); });
   $('#share-close').addEventListener('click', () => { $('#share-mask').classList.remove('show'); $('#share-sheet').classList.remove('show'); });
+  $('#btn-help').addEventListener('click', () => { $('#share-mask').classList.add('show'); $('#share-sheet').classList.add('show'); });
 
   /* ---------- 启动 ---------- */
   applyTheme(currentTheme());
@@ -826,6 +972,12 @@
     if (d.activeId && d.contacts[d.activeId]) applyContactToForm(d.contacts[d.activeId]);
   })();
   updateStatus();
+  if (pipSupported() && !IS_PIP) $('#btn-pip').classList.remove('hidden');
+  if (!IS_PIP && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => { /* 部署环境不支持时忽略 */ });
+    });
+  }
   if (!apiKey()) {
     // 第一次打开自动弹设置
     setTimeout(openSetup, 300);
