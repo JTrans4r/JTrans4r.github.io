@@ -167,6 +167,7 @@
   .sheet h2{margin:0 0 4px;font-size:16px;}
   .sheet .actions{display:flex;gap:9px;margin-top:16px;}
   .sheet .actions .btn{flex:1;}
+  .sheet-divider{border:0;border-top:1px solid var(--line);margin:16px 0 12px;}
 
   .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--toast-bg);border:1px solid var(--line);color:var(--toast-text);padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
@@ -193,8 +194,7 @@
     textarea{font-size:15px;}
     .sheet{max-width:560px;}
   }
-  .footer-help{text-align:center;margin-top:14px;}
-  .footer-help button{border:0;background:transparent;color:var(--muted);font-size:12px;font-family:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+
 
   /* 置顶小窗（Document Picture-in-Picture）里的紧凑布局 */
   html.pip-mode p, html.pip-mode div{scrollbar-width:thin;}
@@ -292,14 +292,13 @@
     <div id="result"><div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div></div>
   </section>
   </div>
-  <div class="footer-help pip-hide"><button id="btn-help" type="button">使用说明 · 安装到桌面</button></div>
 </div>
 
 <!-- 设置弹层 -->
 <div class="sheet-mask" id="setup-mask"></div>
 <div class="sheet" id="setup-sheet">
   <div class="grab"></div>
-  <h2>设置模型</h2>
+  <h2>设置与使用说明</h2>
   <p class="hint">这个网页需要一个模型接口才能工作。推荐用 DeepSeek：到 <b>platform.deepseek.com</b> 注册，在「API keys」里创建一个 Key（几块钱能用很久）。</p>
   <label>接口地址</label>
   <input type="text" id="s-url" placeholder="https://api.deepseek.com" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -312,23 +311,15 @@
     <button class="btn ghost" id="s-cancel">取消</button>
     <button class="btn primary" id="s-save">保存</button>
   </div>
-</div>
-
-<!-- 使用说明弹层 -->
-<div class="sheet-mask" id="share-mask"></div>
-<div class="sheet" id="share-sheet">
-  <div class="grab"></div>
+  <hr class="sheet-divider">
   <h2>使用说明</h2>
   <p class="hint" style="line-height:1.85;">
-    ① 先点右上角 ⚙️ 填好接口和 Key（只需填一次）<br>
+    ① 先填好接口和 Key（只需填一次）<br>
     ② 把 TA 的话 / 截图 / 聊天记录贴进来，点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
-    ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；点「安装到桌面」或地址栏的安装图标可像 App 一样打开<br>
+    ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；点「安装」或地址栏的安装图标可像 App 一样打开<br>
     ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」
   </p>
-  <div class="actions">
-    <button class="btn primary" id="share-close">知道了</button>
-  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -956,9 +947,7 @@
     images = []; renderThumbs();
     $('#result').innerHTML = '<div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div>';
   });
-  $('#share-mask').addEventListener('click', () => { $('#share-mask').classList.remove('show'); $('#share-sheet').classList.remove('show'); });
-  $('#share-close').addEventListener('click', () => { $('#share-mask').classList.remove('show'); $('#share-sheet').classList.remove('show'); });
-  $('#btn-help').addEventListener('click', () => { $('#share-mask').classList.add('show'); $('#share-sheet').classList.add('show'); });
+
 
   /* ---------- 启动 ---------- */
   applyTheme(currentTheme());
