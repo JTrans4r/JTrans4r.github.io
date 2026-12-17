@@ -564,7 +564,7 @@
   function createContact(name) {
     const d = loadContactsData();
     const id = makeContactId();
-    d.contacts[id] = { name: name || '未命名对象', note: '', history: '', profile: emptyProfile(), updatedAt: Date.now() };
+    d.contacts[id] = { name: name || '未命名对象', note: '', history: '', their: '', profile: emptyProfile(), updatedAt: Date.now() };
     d.activeId = id;
     saveContactsData(d);
     return d.contacts[id];
@@ -602,6 +602,7 @@
     saveContactsData(d);
   }
   function applyContactToForm(c) {
+    $('#their').value = c.their || '';
     $('#history').value = c.history || '';
     $('#note').value = c.note || '';
     if (typeof updateStyleHint === 'function') updateStyleHint();
@@ -612,6 +613,7 @@
   function saveCurrentToContact() {
     const d = loadContactsData();
     if (!d.activeId || !d.contacts[d.activeId]) return;
+    d.contacts[d.activeId].their = $('#their').value;
     d.contacts[d.activeId].history = $('#history').value;
     d.contacts[d.activeId].note = $('#note').value;
     d.contacts[d.activeId].updatedAt = Date.now();
@@ -636,7 +638,8 @@
       d.activeId = ids[0] || '';
       if (d.activeId) applyContactToForm(d.contacts[d.activeId]);
       else {
-        $('#history').value = ''; $('#note').value = '';
+        $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
+        renderStoredResultForContact(null);
         loadImagesForActiveContact();
       }
     }
@@ -734,7 +737,7 @@
     const active = d.activeId && d.contacts[d.activeId] ? d.contacts[d.activeId] : null;
     if (!active) return;
     const focused = document.activeElement;
-    if (focused === $('#history') || focused === $('#note')) return; // 正在输入时不打断
+    if (focused === $('#their') || focused === $('#history') || focused === $('#note')) return; // 正在输入时不打断
     applyContactToForm(active);
   }
   function renderContacts() {
@@ -1580,8 +1583,9 @@
     n.value = v ? v + '；' + el.dataset.shortcut : el.dataset.shortcut;
     toast('已填入补充信息，可修改后生成');
   }));
-  ['#history', '#note'].forEach(sel => $(sel).addEventListener('input', autoSaveContact));
+  ['#their', '#history', '#note'].forEach(sel => $(sel).addEventListener('input', autoSaveContact));
   $('#history').addEventListener('input', updateStyleHint);
+  $('#their').addEventListener('blur', saveCurrentToContact);
   $('#history').addEventListener('blur', saveCurrentToContact);
   $('#note').addEventListener('blur', saveCurrentToContact);
   $('#btn-theme').addEventListener('click', toggleTheme);
@@ -1615,6 +1619,7 @@
     $('#note').value = '';
     const d = loadContactsData();
     if (d.activeId && d.contacts[d.activeId]) {
+      d.contacts[d.activeId].their = '';
       d.contacts[d.activeId].history = '';
       d.contacts[d.activeId].note = '';
       d.contacts[d.activeId].lastResult = null;
