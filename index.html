@@ -265,7 +265,7 @@
     <textarea id="their" rows="3" placeholder="把 TA 刚发的消息粘进来…&#10;例：这么晚了你怎么还不睡"></textarea>
 
     <div class="pip-hide">
-      <label>之前的聊天记录（可选，越全越准）</label>
+      <label>聊天记录（可选，越全越准）</label>
       <textarea id="history" rows="4" placeholder="一行一条，或整段粘贴&#10;TA：今天好累啊&#10;我：怎么了"></textarea>
       <label class="check-row">
         <input type="checkbox" id="style-learn" checked>
@@ -540,10 +540,18 @@
     saveContactsData(d);
     renderContacts();
   }
+  function scrollHistoryToBottom() {
+    const h = $('#history');
+    if (!h) return;
+    const doScroll = () => { h.scrollTop = h.scrollHeight; };
+    doScroll();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(doScroll);
+  }
   function applyContactToForm(c) {
     $('#history').value = c.history || '';
     $('#note').value = c.note || '';
     if (typeof updateStyleHint === 'function') updateStyleHint();
+    scrollHistoryToBottom();
   }
   function saveCurrentToContact() {
     const d = loadContactsData();
@@ -989,7 +997,7 @@
     const key = apiKey();
     if (!key) { toast('先点右上角 ⚙️ 填好 API Key'); openSetup(); return; }
     const history = $('#history').value.trim();
-    if (!history) { toast('先在「之前的聊天记录」里贴一些聊天记录，再来提取'); return; }
+    if (!history) { toast('先在「聊天记录」里贴一些内容，再来提取'); return; }
     const btn = $('#profile-extract');
     if (btn.disabled) return;
     const oldLabel = btn.textContent;
@@ -1087,7 +1095,7 @@
       const profileBlock = profilePromptText(contact);
       if (profileBlock) lines.push(profileBlock);
       lines.push(buildTimeContext(history, nowDate));
-      if (history) lines.push('【之前的聊天记录】\n' + history);
+      if (history) lines.push('【聊天记录】\n' + history);
       const msgText = [their, ...imageTexts.map((t, i) => '【图片' + (i + 1) + '】' + t)].filter(Boolean).join('\n');
       if (msgText) lines.push('【对方刚发来的消息】\n' + msgText);
       if (note) lines.push('【补充信息】\n' + note);
@@ -1128,6 +1136,7 @@
           if (!h.value.includes(block)) {
             const cur = h.value.replace(/\s+$/, '');
             h.value = cur ? cur + '\n\n' + block : block;
+            scrollHistoryToBottom();
           }
         }
         updateStyleHint();
