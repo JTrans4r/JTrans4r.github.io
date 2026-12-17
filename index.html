@@ -453,6 +453,7 @@
 
   const MAX_IMAGES = 50;
   let images = [];   // { id, dataUrl } 当前聊天对象的截图
+  let displayedContactId = '';   // 这个窗口当前显示的对象，所有保存/清空都只认它
   const pendingByContact = {};   // contactId -> 正在读取的截图数量
   let imagesLoadToken = 0;
   let loadedImagesForContact = '';
@@ -566,6 +567,7 @@
     const id = makeContactId();
     d.contacts[id] = { name: name || '未命名对象', note: '', history: '', their: '', profile: emptyProfile(), updatedAt: Date.now() };
     d.activeId = id;
+    displayedContactId = id;
     saveContactsData(d);
     return d.contacts[id];
   }
@@ -596,12 +598,14 @@
   }
   function saveResultForActiveContact(data, imageTexts) {
     const d = loadContactsData();
-    if (!d.activeId || !d.contacts[d.activeId]) return;
-    d.contacts[d.activeId].lastResult = { data, imageTexts: imageTexts || [] };
-    d.contacts[d.activeId].updatedAt = Date.now();
+    const id = displayedContactId;
+    if (!id || !d.contacts[id]) return;
+    d.contacts[id].lastResult = { data, imageTexts: imageTexts || [] };
+    d.contacts[id].updatedAt = Date.now();
     saveContactsData(d);
   }
   function applyContactToForm(c) {
+    displayedContactId = loadContactsData().activeId;
     $('#their').value = c.their || '';
     $('#history').value = c.history || '';
     $('#note').value = c.note || '';
@@ -612,11 +616,12 @@
   }
   function saveCurrentToContact() {
     const d = loadContactsData();
-    if (!d.activeId || !d.contacts[d.activeId]) return;
-    d.contacts[d.activeId].their = $('#their').value;
-    d.contacts[d.activeId].history = $('#history').value;
-    d.contacts[d.activeId].note = $('#note').value;
-    d.contacts[d.activeId].updatedAt = Date.now();
+    const id = displayedContactId;
+    if (!id || !d.contacts[id]) return;
+    d.contacts[id].their = $('#their').value;
+    d.contacts[id].history = $('#history').value;
+    d.contacts[id].note = $('#note').value;
+    d.contacts[id].updatedAt = Date.now();
     saveContactsData(d);
   }
   function selectContact(id) {
@@ -638,6 +643,7 @@
       d.activeId = ids[0] || '';
       if (d.activeId) applyContactToForm(d.contacts[d.activeId]);
       else {
+        displayedContactId = '';
         $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
         renderStoredResultForContact(null);
         loadImagesForActiveContact();
@@ -735,9 +741,20 @@
     const d = loadContactsData();
     renderContacts();
     const active = d.activeId && d.contacts[d.activeId] ? d.contacts[d.activeId] : null;
-    if (!active) return;
+    if (!active) {
+      // 所有对象都被删除了，清空这个窗口的显示状态
+      displayedContactId = '';
+      $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
+      renderStoredResultForContact(null);
+      loadImagesForActiveContact();
+      return;
+    }
+    const activeChanged = d.activeId !== displayedContactId;
     const focused = document.activeElement;
-    if (focused === $('#their') || focused === $('#history') || focused === $('#note')) return; // 正在输入时不打断
+    if (!activeChanged && (focused === $('#their') || focused === $('#history') || focused === $('#note'))) {
+      return; // 同一个对象里的内容更新时，正在输入就不打断
+    }
+    // 另一个窗口切换了对象时，这个窗口也跟着切换，避免显示旧对象却保存到新对象
     applyContactToForm(active);
   }
   function renderContacts() {
@@ -1618,14 +1635,15 @@
     $('#history').value = '';
     $('#note').value = '';
     const d = loadContactsData();
-    if (d.activeId && d.contacts[d.activeId]) {
-      d.contacts[d.activeId].their = '';
-      d.contacts[d.activeId].history = '';
-      d.contacts[d.activeId].note = '';
-      d.contacts[d.activeId].lastResult = null;
-      d.contacts[d.activeId].updatedAt = Date.now();
+    const targetId = displayedContactId;
+    if (targetId && d.contacts[targetId]) {
+      d.contacts[targetId].their = '';
+      d.contacts[targetId].history = '';
+      d.contacts[targetId].note = '';
+      d.contacts[targetId].lastResult = null;
+      d.contacts[targetId].updatedAt = Date.now();
       saveContactsData(d);
-      deleteAllStoredImages(d.activeId);
+      deleteAllStoredImages(targetId);
     }
     images = [];
     renderThumbs();
