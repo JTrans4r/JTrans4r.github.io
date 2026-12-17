@@ -922,6 +922,17 @@
     }
     return out;
   }
+  function latestHistoryMessage(history) {
+    const lines = String(history || '').split(/\r?\n/);
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    const tsRe = /^\s*\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}[ \t]+\d{1,2}:\d{2}\s*$/;
+    let tsIdx = -1;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (tsRe.test(lines[i])) { tsIdx = i; break; }
+    }
+    if (tsIdx < 0) return '';
+    return lines.slice(tsIdx + 1).join('\n').trim();
+  }
   function formatTimeGap(ms) {
     if (!Number.isFinite(ms)) return '无法判断';
     if (ms < 0) return '不到 1 分钟';
@@ -1103,11 +1114,15 @@
 
       if (their) {
         const h = $('#history');
-        const name = (contact && contact.name) ? contact.name : '对方';
-        const block = name + '\n' + formatHistoryTime(nowDate) + '\n' + their;
-        if (!h.value.includes(block)) {
-          const cur = h.value.replace(/\s+$/, '');
-          h.value = cur ? cur + '\n\n' + block : block;
+        // 最后一条聊天记录已经是这条消息时不再追加（即使用户手动改过时间，也避免重复生成）
+        const alreadyRecorded = latestHistoryMessage(h.value) === their.trim();
+        if (!alreadyRecorded) {
+          const name = (contact && contact.name) ? contact.name : '对方';
+          const block = name + '\n' + formatHistoryTime(nowDate) + '\n' + their;
+          if (!h.value.includes(block)) {
+            const cur = h.value.replace(/\s+$/, '');
+            h.value = cur ? cur + '\n\n' + block : block;
+          }
         }
         updateStyleHint();
       }
