@@ -130,6 +130,28 @@
   .shortcut-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
   .shortcut{font-size:11.5px;border:1px dashed var(--line);border-radius:8px;padding:4px 9px;color:var(--muted);cursor:pointer;font-family:inherit;background:transparent;}
 
+  /* 模仿我的说话风格 */
+  .check-row{display:flex;align-items:flex-start;gap:7px;margin-top:9px;font-size:12px;color:var(--muted);line-height:1.5;cursor:pointer;}
+  .check-row input{accent-color:var(--accent);width:15px;height:15px;margin:2px 0 0;flex:none;}
+
+  /* 对象基本信息：全屏页面，大小与软件窗口一致 */
+  .profile-view{position:fixed;inset:0;z-index:40;background:var(--bg-glow);overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
+  .profile-view-inner{max-width:720px;margin:0 auto;padding:14px 14px 40px;}
+  .profile-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
+  .profile-head-title{flex:1;text-align:center;font-size:16px;margin:0;font-weight:700;}
+  .profile-head-actions{display:flex;align-items:center;gap:6px;}
+  .profile-head .back-btn{width:auto;flex:none;}
+  body.profile-open{overflow:hidden;}
+  .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;}
+  .pfield{display:flex;flex-direction:column;gap:5px;margin:10px 0 0;font-size:12px;color:var(--muted);}
+  .pfield input,.pfield select,.pfield textarea{display:block;width:100%;}
+  .pfield textarea{min-height:60px;}
+  .p-title{font-size:12px;font-weight:700;color:var(--text);margin:14px 0 0;opacity:.88;}
+  @media (min-width: 1000px){
+    .profile-view-inner{max-width:860px;padding:22px 26px 40px;}
+  }
+
   .thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
   .thumb{position:relative;width:68px;height:68px;border-radius:11px;overflow:hidden;border:1px solid var(--line);background:var(--input-bg);}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -244,6 +266,11 @@
     <div class="pip-hide">
       <label>之前的聊天记录（可选，越全越准）</label>
       <textarea id="history" rows="4" placeholder="一行一条，或整段粘贴&#10;TA：今天好累啊&#10;我：怎么了"></textarea>
+      <label class="check-row">
+        <input type="checkbox" id="style-learn" checked>
+        <span>模仿我的说话风格（从聊天记录里「我：」的发言学习）</span>
+      </label>
+      <p class="hint" id="style-learn-hint" style="margin-top:4px;"></p>
 
       <div class="note-shot-row">
         <div class="note-field">
@@ -316,8 +343,73 @@
     ② 把 TA 的话 / 聊天记录贴进来，或选一张截图，点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
     ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；其他浏览器会打开普通小窗（不能置顶）。点「安装」或地址栏的安装图标可像 App 一样打开<br>
-    ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」
+    ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」<br>
+    ⑥ 点对象名（如「小雨 ▾」）会打开对象档案，可以填写对象信息、修改昵称。贴好聊天记录后，点「从聊天记录提取信息」可以直接生成档案草稿；聊天记录里用「我：」写下你说过的话，生成的回复会更像你的语气
   </p>
+</div>
+
+<!-- 对象基本信息：全屏页面 -->
+<div class="profile-view hidden" id="profile-view">
+  <div class="profile-view-inner">
+    <div class="profile-head">
+      <button class="icon-btn back-btn" id="profile-back" title="返回" aria-label="返回">← 返回</button>
+      <h2 class="profile-head-title">基本信息</h2>
+      <div class="profile-head-actions">
+        <button class="icon-btn" id="profile-btn-theme" title="切换白天/夜间" aria-label="切换白天或夜间模式">☀️</button>
+        <button class="icon-btn" id="profile-btn-setup" title="设置" aria-label="设置">⚙️</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="hint" style="margin-top:0;">填得越细，回复越懂 TA。先贴好聊天记录，可以点下面「从聊天记录提取信息」自动填草稿。</p>
+
+      <div class="p-title">基本信息</div>
+      <div class="profile-grid">
+        <label class="pfield">昵称<input id="p-name" type="text" placeholder="比如：小雨"></label>
+        <label class="pfield">怎么认识的<input id="p-howMet" type="text" placeholder="比如：朋友介绍"></label>
+        <label class="pfield">认识多久<input id="p-knownFor" type="text" placeholder="比如：两周"></label>
+        <label class="pfield">大致年龄<input id="p-age" type="text" placeholder="比如：24 岁"></label>
+        <label class="pfield">职业 / 学校<input id="p-job" type="text" placeholder="比如：设计师"></label>
+        <label class="pfield">关系状态
+          <select id="p-relation">
+            <option value="">未选择</option>
+            <option>刚加微信</option>
+            <option>聊得还行</option>
+            <option>暧昧中</option>
+            <option>快确定关系</option>
+          </select>
+        </label>
+        <label class="pfield">平时谁更主动
+          <select id="p-initiative">
+            <option value="">未选择</option>
+            <option>我主动</option>
+            <option>TA主动</option>
+            <option>差不多</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="p-title">TA 的偏好</div>
+      <label class="pfield">怎么称呼 TA<input id="p-callName" type="text" placeholder="比如：小雨 / 宝 / 直呼名字"></label>
+      <label class="pfield">喜欢什么<input id="p-likes" type="text" placeholder="比如：猫、奶茶、看电影"></label>
+      <label class="pfield">不喜欢什么<input id="p-dislikes" type="text" placeholder="比如：太吵、被催"></label>
+      <label class="pfield">雷区<input id="p-landmines" type="text" placeholder="比如：不喜欢被开身材玩笑"></label>
+      <label class="pfield">最近在忙的事<input id="p-recent" type="text" placeholder="比如：在准备考试"></label>
+
+      <div class="p-title">我的人设</div>
+      <label class="pfield">我想给 TA 的感觉<input id="p-myVibe" type="text" placeholder="比如：沉稳 / 搞笑 / 直球"></label>
+      <label class="pfield">我平时说话的习惯<textarea id="p-myStyle" rows="2" placeholder="比如：短句、爱用哈哈哈、很少用感叹号"></textarea></label>
+
+      <div class="p-title">敏感点</div>
+      <label class="pfield">不能提的话题 / 不能开的玩笑<input id="p-sensitive" type="text" placeholder="比如：前任、家庭、工作压力"></label>
+
+      <button class="btn ghost" id="profile-extract" style="margin-top:14px;">从聊天记录提取信息</button>
+      <p class="hint" id="profile-status" style="margin-top:6px;"></p>
+      <div class="actions" style="margin-top:16px;">
+        <button class="btn primary" id="profile-save">保存基本信息</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -404,10 +496,41 @@
     const d = loadContactsData();
     return d.activeId ? (d.contacts[d.activeId] || null) : null;
   }
+  /* ---------- 对象档案 ---------- */
+  const PROFILE_FIELDS = [
+    { key: 'howMet', id: '#p-howMet' },
+    { key: 'knownFor', id: '#p-knownFor' },
+    { key: 'age', id: '#p-age' },
+    { key: 'job', id: '#p-job' },
+    { key: 'relation', id: '#p-relation' },
+    { key: 'initiative', id: '#p-initiative' },
+    { key: 'callName', id: '#p-callName' },
+    { key: 'likes', id: '#p-likes' },
+    { key: 'dislikes', id: '#p-dislikes' },
+    { key: 'landmines', id: '#p-landmines' },
+    { key: 'recent', id: '#p-recent' },
+    { key: 'myVibe', id: '#p-myVibe' },
+    { key: 'myStyle', id: '#p-myStyle' },
+    { key: 'sensitive', id: '#p-sensitive' },
+  ];
+  const PROFILE_LABELS = {
+    howMet: '怎么认识的', knownFor: '认识多久', age: '大致年龄', job: '职业/学校',
+    relation: '关系状态', initiative: '平时谁更主动', callName: '怎么称呼 TA',
+    likes: 'TA 喜欢什么', dislikes: 'TA 不喜欢什么', landmines: 'TA 的雷区',
+    recent: 'TA 最近在忙的事', myVibe: '用户想给 TA 的感觉',
+    myStyle: '用户平时说话的习惯', sensitive: '敏感 / 不能提的话题',
+  };
+  const PROFILE_RELATIONS = ['刚加微信', '聊得还行', '暧昧中', '快确定关系'];
+  const PROFILE_INITIATIVES = ['我主动', 'TA主动', '差不多'];
+  function emptyProfile() {
+    const p = {};
+    PROFILE_FIELDS.forEach(f => { p[f.key] = ''; });
+    return p;
+  }
   function createContact(name) {
     const d = loadContactsData();
     const id = makeContactId();
-    d.contacts[id] = { name: name || '未命名对象', note: '', history: '', updatedAt: Date.now() };
+    d.contacts[id] = { name: name || '未命名对象', note: '', history: '', profile: emptyProfile(), updatedAt: Date.now() };
     d.activeId = id;
     saveContactsData(d);
     return d.contacts[id];
@@ -423,6 +546,7 @@
   function applyContactToForm(c) {
     $('#history').value = c.history || '';
     $('#note').value = c.note || '';
+    if (typeof updateStyleHint === 'function') updateStyleHint();
   }
   function saveCurrentToContact() {
     const d = loadContactsData();
@@ -468,7 +592,7 @@
     const c = createContact(uniqueName());
     applyContactToForm(c);
     renderContacts();
-    toast('已新建对象，点名字可以改名');
+    toast('已新建对象，点对象名可编辑档案和改名');
   }
   function ensureContact() {
     let c = currentContact();
@@ -477,14 +601,67 @@
     renderContacts();
     return c;
   }
-  function promptRenameContact() {
-    const c = currentContact();
-    if (!c) { newContact(); return; }
-    if (typeof prompt !== 'function') return;
-    const name = prompt('给这个聊天对象起个名字：', c.name || '');
-    if (name === null) return;
-    updateContactName(name.trim() || '未命名对象');
-    toast('已改名');
+  function fillProfileForm(p) {
+    PROFILE_FIELDS.forEach(f => {
+      const el = $(f.id);
+      if (!el) return;
+      let v = p && p[f.key] != null ? String(p[f.key]) : '';
+      if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
+      if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+      el.value = v;
+    });
+  }
+  function readProfileForm() {
+    const p = emptyProfile();
+    PROFILE_FIELDS.forEach(f => {
+      const el = $(f.id);
+      if (!el) return;
+      let v = String(el.value || '').trim();
+      if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
+      if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+      p[f.key] = v;
+    });
+    return p;
+  }
+  function openProfile() {
+    const c = ensureContact();
+    if (!c) return;
+    $('#p-name').value = c.name || '';
+    fillProfileForm(c.profile || emptyProfile());
+    $('#profile-status').textContent = '';
+    const view = $('#profile-view');
+    view.classList.remove('hidden');
+    document.body.classList.add('profile-open');
+    view.scrollTop = 0;
+  }
+  function closeProfile() {
+    $('#profile-view').classList.add('hidden');
+    document.body.classList.remove('profile-open');
+  }
+  function saveProfile() {
+    const name = ($('#p-name').value || '').trim() || '未命名对象';
+    saveCurrentToContact();
+    const d = loadContactsData();
+    if (!d.activeId || !d.contacts[d.activeId]) return;
+    d.contacts[d.activeId].name = name;
+    d.contacts[d.activeId].profile = readProfileForm();
+    d.contacts[d.activeId].updatedAt = Date.now();
+    saveContactsData(d);
+    closeProfile();
+    renderContacts();
+    toast('基本信息已保存');
+  }
+  function profilePromptText(c) {
+    if (!c) return '';
+    const p = c.profile || {};
+    const parts = [];
+    if (c.name) parts.push('昵称：' + c.name);
+    PROFILE_FIELDS.forEach(f => {
+      const v = p[f.key];
+      if (v && String(v).trim()) parts.push(PROFILE_LABELS[f.key] + '：' + String(v).trim());
+    });
+    if (!parts.length) return '';
+    return '【聊天对象档案】\n' + parts.join('\n') + '\n（以上是用户填写的对象档案，供理解对方性格、偏好和关系阶段；与补充信息或聊天记录冲突时，以档案和用户最新补充为准。）';
   }
   function syncContactsFromStorage() {
     const d = loadContactsData();
@@ -513,6 +690,7 @@
     list.querySelectorAll('.contact-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         if (e.target && e.target.dataset && e.target.dataset.del) { deleteContact(e.target.dataset.del); return; }
+        if (chip.dataset.id === d.activeId) { openProfile(); return; }
         selectContact(chip.dataset.id);
       });
     });
@@ -548,6 +726,54 @@
     try { localStorage.setItem(LENGTH_KEY, v); } catch { /* ignore */ }
   }
 
+  /* ---------- 学习“我”的说话风格 ---------- */
+  const STYLELEARN_KEY = 'dal-mobile-stylelearn';
+  function styleLearnOn() {
+    try {
+      const v = localStorage.getItem(STYLELEARN_KEY);
+      return v === null ? true : v !== '0';
+    } catch (e) { return true; }
+  }
+  function extractMyMessages(history) {
+    const lines = String(history || '').split(/\r?\n/);
+    const mine = [];
+    for (const line of lines) {
+      const m = line.match(/^\s*(?:我|自己|本人|me|Me|ME)\s*[：:]\s*(.+)$/);
+      if (!m) continue;
+      const t = m[1].trim();
+      if (!t) continue;
+      if (/^\[?(?:图片|表情|语音|视频)/.test(t)) continue;
+      mine.push(t);
+    }
+    return mine;
+  }
+  function extractMyStyleExamples(history) {
+    return extractMyMessages(history).slice(-12).map(t => (t.length > 100 ? t.slice(0, 100) + '…' : t));
+  }
+  function updateStyleHint() {
+    const el = $('#style-learn-hint');
+    if (!el) return;
+    if (!styleLearnOn()) { el.textContent = '已关闭：不会模仿你的说话习惯。'; return; }
+    const mine = extractMyMessages($('#history').value);
+    if (!mine.length) {
+      el.textContent = '在聊天记录里用「我：」开头写下你说过的话，就能学习你的语气。';
+    } else {
+      el.textContent = '已找到 ' + mine.length + ' 条「我：」消息' + (mine.length > 12 ? '（将用最近 12 条）' : '') + '，生成时会模仿你的语气。';
+    }
+  }
+  function stylePromptText(history) {
+    if (!styleLearnOn()) return '';
+    const examples = extractMyStyleExamples(history);
+    if (!examples.length) return '';
+    return '【用户平时说话风格示例（来自聊天记录里「我：」的消息）】\n' + examples.join('\n') +
+      '\n【风格要求】三个回复选项要尽量贴近上面的说话风格：用词、语气、句子长短、口头禅和表情符号习惯都像用户本人；不要突然变成书面语、客服腔、油腻情话或另一个人的语气。示例只用于模仿风格，不要照抄示例里的具体内容。';
+  }
+  function applyStyleLearn(on) {
+    const cb = $('#style-learn');
+    if (cb) cb.checked = !!on;
+    updateStyleHint();
+  }
+
   /* ---------- 主题：白色 / 黑色 ---------- */
   const THEME_KEY = 'dal-mobile-theme';
   function currentTheme() {
@@ -556,8 +782,10 @@
   function applyTheme(t) {
     if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
     else document.documentElement.removeAttribute('data-theme');
-    const btn = $('#btn-theme');
-    if (btn) btn.textContent = t === 'light' ? '🌙' : '☀️';
+    ['#btn-theme', '#profile-btn-theme'].forEach(sel => {
+      const btn = $(sel);
+      if (btn) btn.textContent = t === 'light' ? '🌙' : '☀️';
+    });
     const meta = $('#theme-color');
     if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#000000');
   }
@@ -659,6 +887,22 @@
     if (a >= 0 && b > a) { o = attempt(t.slice(a, b + 1)); if (o) return o; }
     throw new Error('模型返回的格式无法解析，请重试');
   }
+  function parseProfileJson(text) {
+    let t = String(text || '').trim();
+    t = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    const attempt = (s) => {
+      try {
+        const o = JSON.parse(s);
+        if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+      } catch (e) { /* ignore */ }
+      return null;
+    };
+    let o = attempt(t);
+    if (o) return o;
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { o = attempt(t.slice(a, b + 1)); if (o) return o; }
+    throw new Error('模型返回的格式无法解析，请重试');
+  }
   function errMsg(out) {
     let m = '';
     if (out.json && out.json.error) m = out.json.error.message || JSON.stringify(out.json.error);
@@ -670,7 +914,64 @@
 
   const READ_PROMPT = '请逐字识别并转写这张聊天截图中可见的全部文字，按从上到下的顺序输出，每条一行，格式为“对方：……”“我：……”。判断规则：屏幕左侧的（灰色/白色气泡）是对方，右侧的（绿色/蓝色气泡）是用户自己；不要照抄“TA:”这类前缀，不要猜错归属。如果图片是表情包或非文字图片，请用 1～2 句话描述画面内容、表情和传达的情绪，并写明“对方发来一张表情包：……”。只输出识别结果，不要加其他评论。';
 
-  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。';
+  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、雷区、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了雷区或敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。';
+
+  const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","job":"职业/学校","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","landmines":"TA 的雷区、介意的事","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
+
+  async function extractProfile() {
+    const key = apiKey();
+    if (!key) { toast('先点右上角 ⚙️ 填好 API Key'); openSetup(); return; }
+    const history = $('#history').value.trim();
+    if (!history) { toast('先在「之前的聊天记录」里贴一些聊天记录，再来提取'); return; }
+    const btn = $('#profile-extract');
+    if (btn.disabled) return;
+    const oldLabel = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>正在提取…';
+    $('#profile-status').textContent = '';
+    try {
+      const base = apiBase();
+      const model = apiModel();
+      const payload = {
+        model,
+        stream: false,
+        temperature: 0.3,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: PROFILE_EXTRACT_PROMPT },
+          { role: 'user', content: '【聊天记录】\n' + history },
+        ],
+      };
+      if (/api\.deepseek\.com/i.test(base)) payload.thinking = { type: 'disabled' };
+      let out = await callModel(base + '/chat/completions', payload);
+      if (out.status >= 400 && (out.status === 400 || out.status === 422)) {
+        delete payload.response_format;
+        out = await callModel(base + '/chat/completions', payload);
+      }
+      if (out.status >= 400) throw new Error(errMsg(out));
+      const data = parseProfileJson(extractContent(out.json));
+      let filled = 0;
+      PROFILE_FIELDS.forEach(f => {
+        let v = data[f.key];
+        v = v == null ? '' : String(v).trim();
+        if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
+        if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+        if (v) {
+          const el = $(f.id);
+          if (el) { el.value = v; filled++; }
+        }
+      });
+      $('#profile-status').textContent = filled
+        ? '已提取 ' + filled + ' 项草稿，请检查/修改后点「保存基本信息」。'
+        : '聊天记录里能提取的信息不多，可以手动填一些。';
+    } catch (err) {
+      const m = err.name === 'AbortError' ? '请求超时，请稍后重试' : (err.message || '出错了');
+      $('#profile-status').textContent = '提取失败：' + m;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    }
+  }
 
   async function generate() {
     if (busy) return;
@@ -711,11 +1012,14 @@
       // 2) 组装内容
       const lines = [];
       const contact = currentContact();
-      if (contact && contact.name) lines.push('【聊天对象】' + contact.name);
+      const profileBlock = profilePromptText(contact);
+      if (profileBlock) lines.push(profileBlock);
       if (history) lines.push('【之前的聊天记录】\n' + history);
       const msgText = [their, ...imageTexts.map((t, i) => '【图片' + (i + 1) + '】' + t)].filter(Boolean).join('\n');
       if (msgText) lines.push('【对方刚发来的消息】\n' + msgText);
       if (note) lines.push('【补充信息】\n' + note);
+      const styleBlock = stylePromptText(history);
+      if (styleBlock) lines.push(styleBlock);
 
       // 3) 生成三个选项
       const isDs = /api\.deepseek\.com/i.test(base);
@@ -897,6 +1201,7 @@
     else if (e.key === LENGTH_KEY) applyLength(currentLength());
     else if (e.key === CARS_KEY) updateStatus();
     else if (e.key === CONTACTS_KEY) syncContactsFromStorage();
+    else if (e.key === STYLELEARN_KEY) applyStyleLearn(styleLearnOn());
   });
 
   /* ---------- 事件 ---------- */
@@ -911,11 +1216,17 @@
     deferredInstall = null;
     $('#btn-install').classList.add('hidden');
   });
-  $('#contact-name').addEventListener('click', () => {
-    if (currentContact()) promptRenameContact();
-    else newContact();
-  });
+  $('#contact-name').addEventListener('click', openProfile);
   $('#btn-new-contact').addEventListener('click', () => newContact());
+  $('#profile-back').addEventListener('click', closeProfile);
+  $('#profile-btn-theme').addEventListener('click', toggleTheme);
+  $('#profile-btn-setup').addEventListener('click', openSetup);
+  $('#profile-save').addEventListener('click', saveProfile);
+  $('#profile-extract').addEventListener('click', extractProfile);
+  $('#style-learn').addEventListener('change', (e) => {
+    try { localStorage.setItem(STYLELEARN_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
+    updateStyleHint();
+  });
   document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
     applyLength(el.dataset.length);
   }));
@@ -926,6 +1237,7 @@
     toast('已填入补充信息，可修改后生成');
   }));
   ['#history', '#note'].forEach(sel => $(sel).addEventListener('input', autoSaveContact));
+  $('#history').addEventListener('input', updateStyleHint);
   $('#history').addEventListener('blur', saveCurrentToContact);
   $('#note').addEventListener('blur', saveCurrentToContact);
   $('#btn-theme').addEventListener('click', toggleTheme);
@@ -944,6 +1256,7 @@
   $('#clear').addEventListener('click', () => {
     $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
     images = []; renderThumbs();
+    updateStyleHint();
     $('#result').innerHTML = '<div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div>';
   });
 
@@ -954,6 +1267,7 @@
   try { savedWarmth = clampWarmth(localStorage.getItem(WARMTH_KEY)); } catch { /* ignore */ }
   applyWarmth(savedWarmth);
   applyLength(currentLength());
+  applyStyleLearn(styleLearnOn());
   renderContacts();
   (function initContact() {
     const d = loadContactsData();
