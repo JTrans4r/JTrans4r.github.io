@@ -202,6 +202,13 @@
   .image-viewer{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;}
   .image-viewer.hidden{display:none !important;}
   .image-viewer img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  .dialog-mask{position:fixed;inset:0;z-index:70;background:var(--mask);display:none;align-items:center;justify-content:center;padding:18px;}
+  .dialog-mask.show{display:flex;}
+  .dialog{width:100%;max-width:420px;background:var(--sheet-bg);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+  .dialog h2{margin:0 0 8px;font-size:17px;}
+  .dialog p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.75;}
+  .dialog-actions{display:flex;gap:9px;margin-top:18px;}
+  .dialog-actions .btn{flex:1;}
   .tiny{font-size:11px;color:var(--muted);}
   .hidden{display:none !important;}
 
@@ -426,6 +433,17 @@
   <img id="image-viewer-img" alt="截图预览">
 </div>
 
+<div class="dialog-mask" id="clear-dialog">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="clear-dialog-title">
+    <h2 id="clear-dialog-title">清空内容？</h2>
+    <p>将清空：复制的话、聊天记录、补充、截图；当前推荐回复也会被重置。此操作不可撤销。</p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="clear-cancel">取消</button>
+      <button class="btn primary" id="clear-confirm">确认</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
@@ -566,11 +584,29 @@
     doScroll();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(doScroll);
   }
+  function emptyResultHtml() {
+    return '<div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div>';
+  }
+  function renderStoredResultForContact(c) {
+    if (c && c.lastResult && c.lastResult.data && Array.isArray(c.lastResult.data.options)) {
+      renderResult(c.lastResult.data, c.lastResult.imageTexts || []);
+    } else {
+      $('#result').innerHTML = emptyResultHtml();
+    }
+  }
+  function saveResultForActiveContact(data, imageTexts) {
+    const d = loadContactsData();
+    if (!d.activeId || !d.contacts[d.activeId]) return;
+    d.contacts[d.activeId].lastResult = { data, imageTexts: imageTexts || [] };
+    d.contacts[d.activeId].updatedAt = Date.now();
+    saveContactsData(d);
+  }
   function applyContactToForm(c) {
     $('#history').value = c.history || '';
     $('#note').value = c.note || '';
     if (typeof updateStyleHint === 'function') updateStyleHint();
     scrollHistoryToBottom();
+    renderStoredResultForContact(c);
     if (typeof loadImagesForActiveContact === 'function') loadImagesForActiveContact();
   }
   function saveCurrentToContact() {
@@ -1347,6 +1383,7 @@
       }
       // 保存到当前聊天对象
       saveCurrentToContact();
+      saveResultForActiveContact(data, imageTexts);
     } catch (err) {
       const m = err.name === 'AbortError' ? '请求超时了，检查网络后重试。' : (err.message || '出错了');
       const hint = /Failed to fetch|NetworkError|load failed/i.test(m)
@@ -1567,16 +1604,33 @@
   });
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   $('#image-viewer').addEventListener('click', closeImageViewer);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeImageViewer(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeImageViewer(); closeClearDialog(); } });
   $('#go').addEventListener('click', generate);
-  $('#clear').addEventListener('click', () => {
-    $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
-    const activeId = loadContactsData().activeId;
-    if (activeId) deleteAllStoredImages(activeId);
-    images = []; renderThumbs();
+  function closeClearDialog() {
+    $('#clear-dialog').classList.remove('show');
+  }
+  function clearActiveContent() {
+    $('#their').value = '';
+    $('#history').value = '';
+    $('#note').value = '';
+    const d = loadContactsData();
+    if (d.activeId && d.contacts[d.activeId]) {
+      d.contacts[d.activeId].history = '';
+      d.contacts[d.activeId].note = '';
+      d.contacts[d.activeId].lastResult = null;
+      d.contacts[d.activeId].updatedAt = Date.now();
+      saveContactsData(d);
+      deleteAllStoredImages(d.activeId);
+    }
+    images = [];
+    renderThumbs();
     updateStyleHint();
-    $('#result').innerHTML = '<div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div>';
-  });
+    $('#result').innerHTML = emptyResultHtml();
+  }
+  $('#clear').addEventListener('click', () => { $('#clear-dialog').classList.add('show'); });
+  $('#clear-cancel').addEventListener('click', closeClearDialog);
+  $('#clear-confirm').addEventListener('click', () => { clearActiveContent(); closeClearDialog(); });
+  $('#clear-dialog').addEventListener('click', (e) => { if (e.target === $('#clear-dialog')) closeClearDialog(); });
 
 
   /* ---------- 启动 ---------- */
