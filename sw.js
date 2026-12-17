@@ -1,5 +1,5 @@
 /* 聊天助手 Service Worker：让页面可以安装成桌面/主屏幕应用，并做离线兜底 */
-const CACHE = 'chat-helper-shell-v2';
+const CACHE = 'chat-helper-shell-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -19,11 +19,19 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const hadOldCache = keys.some((k) => k !== CACHE);
+    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // 从旧版本升级时，让已经打开的页面立即刷新，避免一直用旧代码
+    if (hadOldCache) {
+      try {
+        const windows = await self.clients.matchAll({ type: 'window' });
+        await Promise.all(windows.map((client) => client.navigate(client.url).catch(() => undefined)));
+      } catch (e) { /* ignore */ }
+    }
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -35,7 +43,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => undefined);
