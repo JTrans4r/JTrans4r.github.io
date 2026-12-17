@@ -952,14 +952,17 @@
         v = v == null ? '' : String(v).trim();
         if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
         if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
-        if (v) {
-          const el = $(f.id);
-          if (el) { el.value = v; filled++; }
-        }
+        if (!v) return;
+        const el = $(f.id);
+        if (!el) return;
+        // 只补充空白项，已经填写的内容不覆盖
+        if (String(el.value || '').trim() !== '') return;
+        el.value = v;
+        filled++;
       });
       $('#profile-status').textContent = filled
-        ? '已提取 ' + filled + ' 项草稿，请检查/修改后点「保存基本信息」。'
-        : '聊天记录里能提取的信息不多，可以手动填一些。';
+        ? '已补充 ' + filled + ' 项空白草稿（已填写的没有覆盖），请检查/修改后点「保存基本信息」。'
+        : '没有新的空白项可补充，已填写的内容保持不变。';
     } catch (err) {
       const m = err.name === 'AbortError' ? '请求超时，请稍后重试' : (err.message || '出错了');
       $('#profile-status').textContent = '提取失败：' + m;
