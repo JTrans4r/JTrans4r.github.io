@@ -333,6 +333,7 @@
   <label>API Key</label>
   <input type="password" id="s-key" placeholder="sk-..." autocapitalize="off" autocorrect="off" spellcheck="false">
   <p class="hint">Key 只保存在这台手机的浏览器里，不会上传到其他地方。建议用 <b>deepseek-flash</b>，它能看图；旧模型只认文字。</p>
+  <p class="hint"><b>截图上限：最多 50 张</b>（单张不超过 15MB，超出部分会自动忽略）。</p>
   <div class="actions">
     <button class="btn ghost" id="s-cancel">取消</button>
     <button class="btn primary" id="s-save">保存</button>
@@ -341,7 +342,7 @@
   <h2>使用说明</h2>
   <p class="hint" style="line-height:1.85;">
     ① 先填好接口和 Key（只需填一次）<br>
-    ② 把 TA 的话 / 聊天记录贴进来，或选一张截图，点「给我三个回复」<br>
+    ② 把 TA 的话 / 聊天记录贴进来，或选截图（最多 50 张），点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
     ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；其他浏览器会打开普通小窗（不能置顶）。点「安装」或地址栏的安装图标可像 App 一样打开<br>
     ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」<br>
@@ -420,7 +421,9 @@
   const CARS_KEY = 'dal-mobile-cfg-v1';
   const IS_PIP = new URLSearchParams(location.search).has('pip');
 
+  const MAX_IMAGES = 50;
   let images = [];   // { id, dataUrl }
+  let pendingImages = 0;
   let seq = 0;
   let busy = false;
 
@@ -834,13 +837,28 @@
 
   /* ---------- 图片 ---------- */
   function addFiles(files) {
-    Array.from(files || []).forEach((f) => {
-      if (!f.type || !f.type.startsWith('image/')) return;
-      if (f.size > 15 * 1024 * 1024) { toast('图片太大了（上限 15MB）'); return; }
+    const list = Array.from(files || []);
+    let overflow = 0, badType = 0, tooLarge = 0;
+    for (const f of list) {
+      if (!f.type || !f.type.startsWith('image/')) { badType++; continue; }
+      if (f.size > 15 * 1024 * 1024) { tooLarge++; continue; }
+      if (images.length + pendingImages >= MAX_IMAGES) { overflow++; continue; }
+      pendingImages++;
       const rd = new FileReader();
-      rd.onload = () => { images.push({ id: 'i' + (++seq), dataUrl: rd.result }); renderThumbs(); };
+      rd.onload = () => {
+        pendingImages = Math.max(0, pendingImages - 1);
+        images.push({ id: 'i' + (++seq), dataUrl: rd.result });
+        renderThumbs();
+      };
+      rd.onerror = () => {
+        pendingImages = Math.max(0, pendingImages - 1);
+        toast('有一张图片读取失败，已跳过');
+      };
       rd.readAsDataURL(f);
-    });
+    }
+    if (overflow) toast('截图最多 ' + MAX_IMAGES + ' 张，已忽略超出的 ' + overflow + ' 张');
+    else if (tooLarge) toast('有 ' + tooLarge + ' 张图片超过 15MB，已忽略');
+    else if (badType) toast('已忽略 ' + badType + ' 个非图片文件');
   }
   function renderThumbs() {
     const box = $('#thumbs');
@@ -1340,7 +1358,13 @@
   $('#s-cancel').addEventListener('click', closeSetup);
   $('#s-save').addEventListener('click', saveSetup);
   $('#setup-mask').addEventListener('click', closeSetup);
-  $('#pick-photo').addEventListener('click', () => $('#file-photo').click());
+  $('#pick-photo').addEventListener('click', () => {
+    if (images.length + pendingImages >= MAX_IMAGES) {
+      toast('截图已达上限 ' + MAX_IMAGES + ' 张，请先删除一些再添加');
+      return;
+    }
+    $('#file-photo').click();
+  });
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   $('#go').addEventListener('click', generate);
   $('#clear').addEventListener('click', () => {
