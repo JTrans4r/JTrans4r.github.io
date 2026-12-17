@@ -164,6 +164,9 @@
 
   .reading{font-size:13px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:9px 11px;margin-bottom:10px;color:var(--read);}
   .timing{font-size:12.5px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--muted);border-radius:0 10px 10px 0;padding:8px 11px;margin-bottom:10px;color:var(--muted);}
+  .risk-note{font-size:13px;line-height:1.7;background:var(--chip-bg);border:1px solid var(--line);border-left:3px solid var(--text);border-radius:0 10px 10px 0;padding:9px 11px;margin-bottom:10px;color:var(--text);}
+  .rhythm-note{font-size:12.5px;line-height:1.7;background:var(--chip-bg);border-left:3px solid var(--line);border-radius:0 10px 10px 0;padding:8px 11px;margin-bottom:10px;color:var(--muted);}
+  .rhythm-note b{color:var(--text);}
   .reading b{color:var(--accent);}
   .img-read{font-size:12px;color:var(--muted);line-height:1.65;background:var(--chip-bg);border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap;max-height:130px;overflow:auto;}
   .option{border:1px solid var(--line);border-radius:14px;padding:13px 13px 12px;margin-bottom:10px;background:var(--card-grad);animation:fadeUp .28s ease both;}
@@ -337,6 +340,9 @@
   <input type="password" id="s-key" placeholder="sk-..." autocapitalize="off" autocorrect="off" spellcheck="false">
   <p class="hint">Key 只保存在这台手机的浏览器里，不会上传到其他地方。建议用 <b>deepseek-flash</b>，它能看图；旧模型只认文字。</p>
   <p class="hint"><b>截图上限：最多 50 张</b>（单张不超过 15MB，超出部分会自动忽略）。</p>
+  <div class="p-title">回复附带功能</div>
+  <label class="check-row"><input type="checkbox" id="risk-reminder" checked><span>风险提醒（借钱、转账、隐私照片、身份证、验证码、吵架等）</span></label>
+  <label class="check-row"><input type="checkbox" id="rhythm-advice" checked><span>发送节奏建议（分几条发、要不要等一等）</span></label>
   <div class="actions">
     <button class="btn ghost" id="s-cancel">取消</button>
     <button class="btn primary" id="s-save">保存</button>
@@ -797,6 +803,21 @@
     updateStyleHint();
   }
 
+  /* ---------- 风险提醒 / 发送节奏开关 ---------- */
+  const RISK_KEY = 'dal-mobile-risk';
+  const RHYTHM_KEY = 'dal-mobile-rhythm';
+  function prefOn(key) {
+    try { const v = localStorage.getItem(key); return v === null ? true : v !== '0'; } catch (e) { return true; }
+  }
+  function riskReminderOn() { return prefOn(RISK_KEY); }
+  function rhythmAdviceOn() { return prefOn(RHYTHM_KEY); }
+  function applyFeatureToggles() {
+    const r = $('#risk-reminder');
+    if (r) r.checked = riskReminderOn();
+    const t = $('#rhythm-advice');
+    if (t) t.checked = rhythmAdviceOn();
+  }
+
   /* ---------- 主题：白色 / 黑色 ---------- */
   const THEME_KEY = 'dal-mobile-theme';
   function currentTheme() {
@@ -1166,7 +1187,7 @@
 
   const READ_PROMPT = '请逐字识别并转写这张聊天截图中可见的全部文字，按从上到下的顺序输出，每条一行，格式为“对方：……”“我：……”。判断规则：屏幕左侧的（灰色/白色气泡）是对方，右侧的（绿色/蓝色气泡）是用户自己；不要照抄“TA:”这类前缀，不要猜错归属。如果图片是表情包或非文字图片，请用 1～2 句话描述画面内容、表情和传达的情绪，并写明“对方发来一张表情包：……”。只输出识别结果，不要加其他评论。';
 
-  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"timing":"时间判断：距上次对话多久、旧话题是否还适合延续，40字以内","reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。9. 收到【当前时间】和【历史对话时间】时，先比较时间间隔再决定回复：间隔很短（几分钟到几小时）可以自然延续旧话题；间隔较长（几天及以上）或无法判断时，不要硬接旧话题，优先自然开场、关心近况或开启新话题；回复里不要生硬地报出时间。把时间判断简短写入 timing 字段。';
+  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"timing":"时间判断：距上次对话多久、旧话题是否还适合延续，40字以内","risk":"可选的风险提醒，只在有明显风险时填写，没有风险就填空字符串","rhythm":"发送节奏建议，30字以内","reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。9. 收到【当前时间】和【历史对话时间】时，先比较时间间隔再决定回复：间隔很短（几分钟到几小时）可以自然延续旧话题；间隔较长（几天及以上）或无法判断时，不要硬接旧话题，优先自然开场、关心近况或开启新话题；回复里不要生硬地报出时间。把时间判断简短写入 timing 字段。10. risk 字段：如果对方消息涉及借钱、转账、索要隐私照片/身份证/验证码、诱导点击陌生链接或下载 App、激烈吵架/情绪失控、被前任纠缠、要求到不安全地点见面等风险，用一句简短中文提醒用户小心核实；没有明显风险就留空字符串。风险提醒只作提示，不要代替三个回复选项，也不要说教。11. rhythm 字段：给出发送节奏建议（20~40字），说明是否建议拆成几条发、是否先等对方回应再继续、还是可以一次发完；语气自然实用，不要生硬。';
 
   const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
 
@@ -1268,6 +1289,12 @@
 
       // 2) 组装内容
       const lines = [];
+      const featureInstructions = [];
+      if (riskReminderOn()) featureInstructions.push('【风险提醒】本次开启：发现风险请在 risk 字段简短提醒，没有风险 risk 留空。');
+      else featureInstructions.push('【风险提醒】本次关闭：risk 字段留空字符串。');
+      if (rhythmAdviceOn()) featureInstructions.push('【发送节奏】本次开启：请在 rhythm 字段给出简短发送节奏建议。');
+      else featureInstructions.push('【发送节奏】本次关闭：rhythm 字段留空字符串。');
+      lines.push(featureInstructions.join('\n'));
       const contact = currentContact();
       const profileBlock = profilePromptText(contact);
       if (profileBlock) lines.push(profileBlock);
@@ -1339,8 +1366,14 @@
     if (imageTexts && imageTexts.length) {
       html += '<div class="img-read">📷 截图识别结果：\n' + escapeHtml(imageTexts.join('\n')) + '</div>';
     }
+    if (riskReminderOn() && data.risk && String(data.risk).trim()) {
+      html += '<div class="risk-note"><b>风险提醒：</b>' + escapeHtml(data.risk) + '</div>';
+    }
     if (data.timing) html += '<div class="timing"><b>时间判断：</b>' + escapeHtml(data.timing) + '</div>';
     if (data.reading) html += '<div class="reading"><b>读到的信号：</b>' + escapeHtml(data.reading) + '</div>';
+    if (rhythmAdviceOn() && data.rhythm && String(data.rhythm).trim()) {
+      html += '<div class="rhythm-note"><b>发送节奏：</b>' + escapeHtml(data.rhythm) + '</div>';
+    }
     box.innerHTML = html;
     const opts = Array.isArray(data.options) ? data.options.slice(0, 3) : [];
     opts.forEach((o, i) => {
@@ -1469,6 +1502,7 @@
     else if (e.key === CARS_KEY) updateStatus();
     else if (e.key === CONTACTS_KEY) syncContactsFromStorage();
     else if (e.key === STYLELEARN_KEY) applyStyleLearn(styleLearnOn());
+    else if (e.key === RISK_KEY || e.key === RHYTHM_KEY) applyFeatureToggles();
   });
 
   /* ---------- 事件 ---------- */
@@ -1493,6 +1527,12 @@
   $('#style-learn').addEventListener('change', (e) => {
     try { localStorage.setItem(STYLELEARN_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
     updateStyleHint();
+  });
+  $('#risk-reminder').addEventListener('change', (e) => {
+    try { localStorage.setItem(RISK_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
+  });
+  $('#rhythm-advice').addEventListener('change', (e) => {
+    try { localStorage.setItem(RHYTHM_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
   });
   document.querySelectorAll('.seg').forEach(el => el.addEventListener('click', () => {
     applyLength(el.dataset.length);
@@ -1546,6 +1586,7 @@
   applyWarmth(savedWarmth);
   applyLength(currentLength());
   applyStyleLearn(styleLearnOn());
+  applyFeatureToggles();
   renderContacts();
   (function initContact() {
     const d = loadContactsData();
