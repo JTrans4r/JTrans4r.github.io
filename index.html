@@ -137,7 +137,9 @@
   /* 对象基本信息：全屏页面，大小与软件窗口一致 */
   .profile-view{position:fixed;inset:0;z-index:40;background:var(--bg-glow);overflow-y:auto;-webkit-overflow-scrolling:touch;
     padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
-  .profile-view-inner{max-width:720px;margin:0 auto;padding:14px 14px 40px;}
+  .profile-view-inner{max-width:720px;margin:0 auto;padding:14px 14px 100px;}
+  .profile-clear{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:45;border:1px solid var(--line);background:var(--sheet-bg);color:var(--text);border-radius:999px;padding:10px 20px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.35);}
+  .profile-clear:active{opacity:.7;}
   .profile-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
   .profile-head-title{flex:1;text-align:center;font-size:16px;margin:0;font-weight:700;}
   .profile-head-actions{display:flex;align-items:center;gap:6px;}
@@ -149,7 +151,7 @@
   .pfield textarea{min-height:60px;}
   .p-title{font-size:12px;font-weight:700;color:var(--text);margin:14px 0 0;opacity:.88;}
   @media (min-width: 1000px){
-    .profile-view-inner{max-width:860px;padding:22px 26px 40px;}
+    .profile-view-inner{max-width:860px;padding:22px 26px 100px;}
   }
 
   .thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
@@ -392,6 +394,14 @@
         <label class="pfield">怎么认识的<input id="p-howMet" type="text" placeholder="比如：朋友介绍"></label>
         <label class="pfield">认识多久<input id="p-knownFor" type="text" placeholder="比如：两周"></label>
         <label class="pfield">大致年龄<input id="p-age" type="text" placeholder="比如：24 岁"></label>
+        <label class="pfield">性别
+          <select id="p-gender">
+            <option value="">未选择</option>
+            <option>男</option>
+            <option>女</option>
+            <option>其他</option>
+          </select>
+        </label>
         <label class="pfield">关系状态
           <select id="p-relation">
             <option value="">未选择</option>
@@ -431,6 +441,7 @@
       </div>
     </div>
   </div>
+  <button class="profile-clear" id="profile-clear" type="button" aria-label="清空基本信息">清空</button>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -445,6 +456,17 @@
     <div class="dialog-actions">
       <button class="btn ghost" id="clear-cancel">取消</button>
       <button class="btn primary" id="clear-confirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-mask" id="profile-clear-dialog">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="profile-clear-dialog-title">
+    <h2 id="profile-clear-dialog-title">清空基本信息？</h2>
+    <p>将清空当前对象已填写的档案内容（昵称保留）。点「保存基本信息」后生效。</p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="profile-clear-cancel">取消</button>
+      <button class="btn primary" id="profile-clear-confirm">确认</button>
     </div>
   </div>
 </div>
@@ -543,6 +565,7 @@
     { key: 'howMet', id: '#p-howMet' },
     { key: 'knownFor', id: '#p-knownFor' },
     { key: 'age', id: '#p-age' },
+    { key: 'gender', id: '#p-gender' },
     { key: 'relation', id: '#p-relation' },
     { key: 'initiative', id: '#p-initiative' },
     { key: 'callName', id: '#p-callName' },
@@ -554,7 +577,7 @@
     { key: 'sensitive', id: '#p-sensitive' },
   ];
   const PROFILE_LABELS = {
-    howMet: '怎么认识的', knownFor: '认识多久', age: '大致年龄',
+    howMet: '怎么认识的', knownFor: '认识多久', age: '大致年龄', gender: '性别',
     relation: '关系状态', initiative: '平时谁更主动', callName: '怎么称呼 TA',
     likes: 'TA 喜欢什么', dislikes: 'TA 不喜欢什么',
     recent: 'TA 最近在忙的事', myVibe: '用户想给 TA 的感觉',
@@ -562,6 +585,7 @@
   };
   const PROFILE_RELATIONS = ['刚加微信', '聊得还行', '暧昧中', '快确定关系'];
   const PROFILE_INITIATIVES = ['我主动', 'TA主动', '差不多'];
+  const PROFILE_GENDERS = ['男', '女', '其他'];
   function emptyProfile() {
     const p = {};
     PROFILE_FIELDS.forEach(f => { p[f.key] = ''; });
@@ -687,6 +711,7 @@
       let v = p && p[f.key] != null ? String(p[f.key]) : '';
       if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
       if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+      if (f.key === 'gender' && !PROFILE_GENDERS.includes(v)) v = '';
       el.value = v;
     });
   }
@@ -698,6 +723,7 @@
       let v = String(el.value || '').trim();
       if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
       if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+      if (f.key === 'gender' && !PROFILE_GENDERS.includes(v)) v = '';
       p[f.key] = v;
     });
     return p;
@@ -729,6 +755,17 @@
     closeProfile();
     renderContacts();
     toast('基本信息已保存');
+  }
+  function closeProfileClearDialog() {
+    $('#profile-clear-dialog').classList.remove('show');
+  }
+  function clearProfileFields() {
+    PROFILE_FIELDS.forEach(f => {
+      const el = $(f.id);
+      if (el) el.value = '';
+    });
+    $('#profile-status').textContent = '已清空档案内容（昵称已保留），点「保存基本信息」后生效。';
+    toast('已清空档案内容，点「保存基本信息」后生效');
   }
   function profilePromptText(c) {
     if (!c) return '';
@@ -1377,7 +1414,7 @@
 
   const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"meme":"先解读对方消息中的网络梗/黑话：它在这句话里的意思和情绪，没有就留空字符串","timing":"时间判断：距上次对话多久、旧话题是否还适合延续，40字以内","risk":"可选的风险提醒，只在有明显风险时填写，没有风险就填空字符串","rhythm":"发送节奏建议，30字以内","reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。9. 收到【当前时间】和【历史对话时间】时，先比较时间间隔再决定回复：间隔很短（几分钟到几小时）可以自然延续旧话题；间隔较长（几天及以上）或无法判断时，不要硬接旧话题，优先自然开场、关心近况或开启新话题；回复里不要生硬地报出时间。把时间判断简短写入 timing 字段。10. risk 字段：如果对方消息涉及借钱、转账、索要隐私照片/身份证/验证码、诱导点击陌生链接或下载 App、激烈吵架/情绪失控、被前任纠缠、要求到不安全地点见面等风险，用一句简短中文提醒用户小心核实；没有明显风险就留空字符串。风险提醒只作提示，不要代替三个回复选项，也不要说教。11. rhythm 字段：给出发送节奏建议（20~40字），说明是否建议拆成几条发、是否先等对方回应再继续、还是可以一次发完；语气自然实用，不要生硬。12. 你熟悉中文互联网的常见热梗、游戏术语、电竞选手外号（如英雄联盟、Dota2、CS2、王者荣耀、无畏契约等圈子）以及弹幕/主播梗。对方使用这类语言时要结合上下文理解其含义；合适语境下可以自然接梗或使用圈子用语，但不要为了玩梗而堆砌，不要在对方认真或情绪低落时乱用，也不要生硬解释梗。遇到不确定、过时或可能冒犯的梗不要乱用，宁可正常稳妥地回应。如输入里提供了【内置热门游戏 / 电竞黑话参考】或【用户补充的圈内用语 / 热梗词典】，优先按其中的释义理解相关词；仍然不要生硬玩梗。13. 每次先把「对方刚发来的消息 / 复制内容」里的网络梗、缩写、谐音、反讽、双关、圈内黑话找出来，按网络语境和情绪意图理解，不能只按字面意思；把简短解读写进 meme 字段（没有梗就留空），再根据它生成 options。如果消息里有【当前复制内容中识别到的网络用语】，优先采用其中释义并结合整句判断；其中释义与语境冲突时，以整句语境为准。理解不了就不要乱猜或编造，选稳妥接话。三个回复选项里不要科普梗。遇到像 kskbl、zdjd 这类由拼音首字母组成的英文字母缩写，不要当乱码或普通英文；已在词库中的按词库，未收录的尝试结合语境推断，拿不准就在 meme 字段说明不确定并在回复里自然追问或稳妥回应，不要编造含义。';
 
-  const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
+  const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","gender":"性别，只能是 男 / 女 / 其他 之一，无法判断就留空","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
 
   async function extractProfile() {
     const key = apiKey();
@@ -1417,6 +1454,7 @@
         v = v == null ? '' : String(v).trim();
         if (f.key === 'relation' && !PROFILE_RELATIONS.includes(v)) v = '';
         if (f.key === 'initiative' && !PROFILE_INITIATIVES.includes(v)) v = '';
+        if (f.key === 'gender' && !PROFILE_GENDERS.includes(v)) v = '';
         if (!v) return;
         const el = $(f.id);
         if (!el) return;
@@ -1723,6 +1761,10 @@
   $('#profile-btn-setup').addEventListener('click', openSetup);
   $('#profile-save').addEventListener('click', saveProfile);
   $('#profile-extract').addEventListener('click', extractProfile);
+  $('#profile-clear').addEventListener('click', () => { $('#profile-clear-dialog').classList.add('show'); });
+  $('#profile-clear-cancel').addEventListener('click', closeProfileClearDialog);
+  $('#profile-clear-confirm').addEventListener('click', () => { clearProfileFields(); closeProfileClearDialog(); });
+  $('#profile-clear-dialog').addEventListener('click', (e) => { if (e.target === $('#profile-clear-dialog')) closeProfileClearDialog(); });
   $('#style-learn').addEventListener('change', (e) => {
     try { localStorage.setItem(STYLELEARN_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
     updateStyleHint();
@@ -1770,7 +1812,7 @@
   });
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   $('#image-viewer').addEventListener('click', closeImageViewer);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeImageViewer(); closeClearDialog(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeImageViewer(); closeClearDialog(); closeProfileClearDialog(); } });
   $('#go').addEventListener('click', generate);
   function closeClearDialog() {
     $('#clear-dialog').classList.remove('show');
