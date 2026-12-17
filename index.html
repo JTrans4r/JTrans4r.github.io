@@ -196,6 +196,9 @@
 
   .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--toast-bg);border:1px solid var(--line);color:var(--toast-text);padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw;text-align:center;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
+  .image-viewer{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;}
+  .image-viewer.hidden{display:none !important;}
+  .image-viewer img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5);}
   .tiny{font-size:11px;color:var(--muted);}
   .hidden{display:none !important;}
 
@@ -413,6 +416,9 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="image-viewer hidden" id="image-viewer" role="dialog" aria-label="查看截图">
+  <img id="image-viewer-img" alt="截图预览">
+</div>
 
 <script>
 (function () {
@@ -422,8 +428,12 @@
   const IS_PIP = new URLSearchParams(location.search).has('pip');
 
   const MAX_IMAGES = 50;
-  let images = [];   // { id, dataUrl }
-  let pendingImages = 0;
+  let images = [];   // { id, dataUrl } 当前聊天对象的截图
+  const pendingByContact = {};   // contactId -> 正在读取的截图数量
+  let imagesLoadToken = 0;
+  let loadedImagesForContact = '';
+  let imgDbPromise = null;
+  let lastImageSaveErrorAt = 0;
   let seq = 0;
   let busy = false;
 
@@ -555,6 +565,7 @@
     $('#note').value = c.note || '';
     if (typeof updateStyleHint === 'function') updateStyleHint();
     scrollHistoryToBottom();
+    if (typeof loadImagesForActiveContact === 'function') loadImagesForActiveContact();
   }
   function saveCurrentToContact() {
     const d = loadContactsData();
@@ -582,10 +593,14 @@
       const ids = Object.keys(d.contacts);
       d.activeId = ids[0] || '';
       if (d.activeId) applyContactToForm(d.contacts[d.activeId]);
-      else { $('#history').value = ''; $('#note').value = ''; }
+      else {
+        $('#history').value = ''; $('#note').value = '';
+        loadImagesForActiveContact();
+      }
     }
     saveContactsData(d);
     renderContacts();
+    if (typeof deleteAllStoredImages === 'function') deleteAllStoredImages(id);
     toast('已删除');
   }
   function uniqueName() {
@@ -836,22 +851,161 @@
   }
 
   /* ---------- 图片 ---------- */
+  const IMG_DB_NAME = 'dal-mobile-media';
+  const IMG_STORE = 'images';
+  function openImageDb() {
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('当前浏览器不支持本地截图存储'));
+    if (imgDbPromise) return imgDbPromise;
+    imgDbPromise = new Promise((resolve, reject) => {
+      let req;
+      try { req = indexedDB.open(IMG_DB_NAME, 1); } catch (e) { imgDbPromise = null; reject(e); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IMG_STORE)) {
+          const store = db.createObjectStore(IMG_STORE, { keyPath: 'key' });
+          store.createIndex('contactId', 'contactId', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { imgDbPromise = null; reject(req.error || new Error('无法打开截图存储')); };
+      req.onblocked = () => { imgDbPromise = null; reject(new Error('截图存储被阻塞')); };
+    });
+    return imgDbPromise;
+  }
+  function imgKey(contactId, imageId) { return contactId + '::' + imageId; }
+  function txDone(tx) {
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('截图存储失败'));
+      tx.onabort = () => reject(tx.error || new Error('截图存储中止'));
+    });
+  }
+  function warnImageStorage(e) {
+    const now = Date.now();
+    if (now - lastImageSaveErrorAt < 4000) return;
+    lastImageSaveErrorAt = now;
+    toast('截图保存失败：' + ((e && e.message) || '浏览器存储不可用'));
+  }
+  async function saveStoredImage(contactId, image) {
+    if (!contactId) return;
+    try {
+      const db = await openImageDb();
+      const tx = db.transaction(IMG_STORE, 'readwrite');
+      tx.objectStore(IMG_STORE).put({
+        key: imgKey(contactId, image.id),
+        contactId,
+        id: image.id,
+        dataUrl: image.dataUrl,
+        createdAt: image.createdAt || Date.now(),
+      });
+      await txDone(tx);
+    } catch (e) { warnImageStorage(e); }
+  }
+  async function loadStoredImages(contactId) {
+    if (!contactId) return [];
+    try {
+      const db = await openImageDb();
+      const tx = db.transaction(IMG_STORE, 'readonly');
+      const req = tx.objectStore(IMG_STORE).index('contactId').getAll(contactId);
+      const records = await new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error || new Error('读取截图失败'));
+      });
+      return records.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map(r => ({ id: r.id, dataUrl: r.dataUrl }));
+    } catch (e) { return []; }
+  }
+  async function deleteStoredImage(contactId, imageId) {
+    if (!contactId) return;
+    try {
+      const db = await openImageDb();
+      const tx = db.transaction(IMG_STORE, 'readwrite');
+      tx.objectStore(IMG_STORE).delete(imgKey(contactId, imageId));
+      await txDone(tx);
+    } catch (e) { /* 清理失败不影响使用 */ }
+  }
+  async function deleteAllStoredImages(contactId) {
+    if (!contactId) return;
+    try {
+      const db = await openImageDb();
+      const tx = db.transaction(IMG_STORE, 'readwrite');
+      const store = tx.objectStore(IMG_STORE);
+      const req = store.index('contactId').getAllKeys(contactId);
+      req.onsuccess = () => {
+        for (const key of req.result || []) store.delete(key);
+      };
+      await txDone(tx);
+    } catch (e) { /* 清理失败不影响使用 */ }
+  }
+  function pendingCount(contactId) { return pendingByContact[contactId] || 0; }
+  function addPending(contactId, delta) {
+    const v = (pendingByContact[contactId] || 0) + delta;
+    if (v > 0) pendingByContact[contactId] = v;
+    else delete pendingByContact[contactId];
+  }
+  function newImageId() { return 'i' + Date.now().toString(36) + '_' + (++seq); }
+  async function loadImagesForActiveContact() {
+    const token = ++imagesLoadToken;
+    const d = loadContactsData();
+    const contactId = d.activeId;
+    if (!contactId || !d.contacts[contactId]) {
+      images = [];
+      loadedImagesForContact = '';
+      renderThumbs();
+      return;
+    }
+    if (loadedImagesForContact !== contactId) {
+      images = [];
+      loadedImagesForContact = contactId;
+      renderThumbs();
+    }
+    const stored = await loadStoredImages(contactId);
+    if (token !== imagesLoadToken) return;
+    if (loadContactsData().activeId !== contactId) return;
+    const seen = new Set(stored.map(im => im.id));
+    const merged = stored.slice();
+    for (const im of images) {
+      if (!seen.has(im.id)) { merged.push(im); seen.add(im.id); }
+    }
+    images = merged;
+    renderThumbs();
+  }
+  function openImageViewer(src) {
+    const viewer = $('#image-viewer');
+    const img = $('#image-viewer-img');
+    if (!viewer || !img || !src) return;
+    img.src = src;
+    viewer.classList.remove('hidden');
+  }
+  function closeImageViewer() {
+    const viewer = $('#image-viewer');
+    if (viewer) viewer.classList.add('hidden');
+  }
   function addFiles(files) {
+    if (!currentContact()) ensureContact();
+    const d = loadContactsData();
+    const contactId = d.activeId;
+    if (!contactId) return;
     const list = Array.from(files || []);
     let overflow = 0, badType = 0, tooLarge = 0;
     for (const f of list) {
       if (!f.type || !f.type.startsWith('image/')) { badType++; continue; }
       if (f.size > 15 * 1024 * 1024) { tooLarge++; continue; }
-      if (images.length + pendingImages >= MAX_IMAGES) { overflow++; continue; }
-      pendingImages++;
+      if (images.length + pendingCount(contactId) >= MAX_IMAGES) { overflow++; continue; }
+      addPending(contactId, 1);
       const rd = new FileReader();
       rd.onload = () => {
-        pendingImages = Math.max(0, pendingImages - 1);
-        images.push({ id: 'i' + (++seq), dataUrl: rd.result });
-        renderThumbs();
+        addPending(contactId, -1);
+        const img = { id: newImageId(), dataUrl: rd.result, createdAt: Date.now() };
+        saveStoredImage(contactId, img);
+        if (loadContactsData().activeId === contactId) {
+          if (!images.some(x => x.id === img.id)) {
+            images.push({ id: img.id, dataUrl: img.dataUrl });
+            renderThumbs();
+          }
+        }
       };
       rd.onerror = () => {
-        pendingImages = Math.max(0, pendingImages - 1);
+        addPending(contactId, -1);
         toast('有一张图片读取失败，已跳过');
       };
       rd.readAsDataURL(f);
@@ -863,10 +1017,15 @@
   function renderThumbs() {
     const box = $('#thumbs');
     box.innerHTML = images.map(im =>
-      '<div class="thumb"><img src="' + im.dataUrl + '" alt=""><button class="x" data-id="' + im.id + '">✕</button></div>').join('');
-    box.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => {
-      images = images.filter(im => im.id !== b.dataset.id);
+      '<div class="thumb"><img src="' + im.dataUrl + '" alt="截图预览"><button class="x" data-id="' + im.id + '">✕</button></div>').join('');
+    box.querySelectorAll('.thumb img').forEach(img => img.addEventListener('click', () => openImageViewer(img.src)));
+    box.querySelectorAll('.x').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const imageId = b.dataset.id;
+      images = images.filter(im => im.id !== imageId);
       renderThumbs();
+      const d = loadContactsData();
+      if (d.activeId) deleteStoredImage(d.activeId, imageId);
     }));
   }
 
@@ -1359,16 +1518,21 @@
   $('#s-save').addEventListener('click', saveSetup);
   $('#setup-mask').addEventListener('click', closeSetup);
   $('#pick-photo').addEventListener('click', () => {
-    if (images.length + pendingImages >= MAX_IMAGES) {
+    const activeId = loadContactsData().activeId;
+    if (activeId && images.length + pendingCount(activeId) >= MAX_IMAGES) {
       toast('截图已达上限 ' + MAX_IMAGES + ' 张，请先删除一些再添加');
       return;
     }
     $('#file-photo').click();
   });
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+  $('#image-viewer').addEventListener('click', closeImageViewer);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeImageViewer(); });
   $('#go').addEventListener('click', generate);
   $('#clear').addEventListener('click', () => {
     $('#their').value = ''; $('#history').value = ''; $('#note').value = '';
+    const activeId = loadContactsData().activeId;
+    if (activeId) deleteAllStoredImages(activeId);
     images = []; renderThumbs();
     updateStyleHint();
     $('#result').innerHTML = '<div class="empty">在上面输入 TA 的消息，点「给我三个回复」。<br>我会给你 3 条风格不同、可以直接发的回复。</div>';
