@@ -1673,7 +1673,12 @@
   if (!IS_PIP && isDesktopPointer()) $('#btn-pip').classList.remove('hidden');
   if (!IS_PIP && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => { /* 部署环境不支持时忽略 */ });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => { /* 部署环境不支持时忽略 */ });
+    });
+    // 每次切回页面时检查一次有无新版本
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.serviceWorker.getRegistration().then(reg => { if (reg) reg.update().catch(() => {}); }).catch(() => {});
     });
   }
   if (!apiKey()) {
