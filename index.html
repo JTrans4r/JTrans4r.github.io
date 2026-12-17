@@ -369,7 +369,6 @@
         <label class="pfield">怎么认识的<input id="p-howMet" type="text" placeholder="比如：朋友介绍"></label>
         <label class="pfield">认识多久<input id="p-knownFor" type="text" placeholder="比如：两周"></label>
         <label class="pfield">大致年龄<input id="p-age" type="text" placeholder="比如：24 岁"></label>
-        <label class="pfield">职业 / 学校<input id="p-job" type="text" placeholder="比如：设计师"></label>
         <label class="pfield">关系状态
           <select id="p-relation">
             <option value="">未选择</option>
@@ -393,7 +392,6 @@
       <label class="pfield">怎么称呼 TA<input id="p-callName" type="text" placeholder="比如：小雨 / 宝 / 直呼名字"></label>
       <label class="pfield">喜欢什么<input id="p-likes" type="text" placeholder="比如：猫、奶茶、看电影"></label>
       <label class="pfield">不喜欢什么<input id="p-dislikes" type="text" placeholder="比如：太吵、被催"></label>
-      <label class="pfield">雷区<input id="p-landmines" type="text" placeholder="比如：不喜欢被开身材玩笑"></label>
       <label class="pfield">最近在忙的事<input id="p-recent" type="text" placeholder="比如：在准备考试"></label>
 
       <div class="p-title">我的人设</div>
@@ -501,22 +499,20 @@
     { key: 'howMet', id: '#p-howMet' },
     { key: 'knownFor', id: '#p-knownFor' },
     { key: 'age', id: '#p-age' },
-    { key: 'job', id: '#p-job' },
     { key: 'relation', id: '#p-relation' },
     { key: 'initiative', id: '#p-initiative' },
     { key: 'callName', id: '#p-callName' },
     { key: 'likes', id: '#p-likes' },
     { key: 'dislikes', id: '#p-dislikes' },
-    { key: 'landmines', id: '#p-landmines' },
     { key: 'recent', id: '#p-recent' },
     { key: 'myVibe', id: '#p-myVibe' },
     { key: 'myStyle', id: '#p-myStyle' },
     { key: 'sensitive', id: '#p-sensitive' },
   ];
   const PROFILE_LABELS = {
-    howMet: '怎么认识的', knownFor: '认识多久', age: '大致年龄', job: '职业/学校',
+    howMet: '怎么认识的', knownFor: '认识多久', age: '大致年龄',
     relation: '关系状态', initiative: '平时谁更主动', callName: '怎么称呼 TA',
-    likes: 'TA 喜欢什么', dislikes: 'TA 不喜欢什么', landmines: 'TA 的雷区',
+    likes: 'TA 喜欢什么', dislikes: 'TA 不喜欢什么',
     recent: 'TA 最近在忙的事', myVibe: '用户想给 TA 的感觉',
     myStyle: '用户平时说话的习惯', sensitive: '敏感 / 不能提的话题',
   };
@@ -914,9 +910,9 @@
 
   const READ_PROMPT = '请逐字识别并转写这张聊天截图中可见的全部文字，按从上到下的顺序输出，每条一行，格式为“对方：……”“我：……”。判断规则：屏幕左侧的（灰色/白色气泡）是对方，右侧的（绿色/蓝色气泡）是用户自己；不要照抄“TA:”这类前缀，不要猜错归属。如果图片是表情包或非文字图片，请用 1～2 句话描述画面内容、表情和传达的情绪，并写明“对方发来一张表情包：……”。只输出识别结果，不要加其他评论。';
 
-  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、雷区、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了雷区或敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。';
+  const SYSTEM_PROMPT = '你是一位情感对话教练，专门帮用户在暧昧期回复消息。你只输出一个 JSON 对象，不要输出任何 JSON 之外的内容、不要解释。输入可能包含：【聊天对象档案】、用户与对方的聊天记录、对方刚发来的消息、以及可选补充信息。聊天记录是判断关系阶段和说话风格的关键依据，请务必先通读再作答。输出 JSON 结构（严格遵守）：{"reading":"对对方这句话的解读，60字以内，语气自然","options":[{"style":"稳妥","text":"回复内容","why":"为什么这样回，30字以内","note":"可选的风险/注意，20字以内或空字符串"},{"style":"幽默","text":"回复内容","why":"..."},{"style":"直球","text":"回复内容","why":"..."}]} 要求：1. 三个选项风格必须不同：稳妥（安全、照顾对方感受）、幽默（轻松有梗）、直球（表达心意、推进关系）。2. 每个选项都是一条可以直接发送的微信/QQ 消息，简短口语化（一般 5～40 字），不要长篇大论，不要用括号写动作，不要加引号。3. 回复要贴合双方已有的聊天语气和关系阶段；如果聊天记录很少或没有，就按“刚认识不久、在暧昧试探”处理。4. 如果对方发来的是表情包/图片，结合图片内容解读；如果消息很短（如“嗯”“在吗”“？”），也要给出能接住话题、不尴尬的回复。5. 不要油腻、不要说教、不要 PUA、不要编造事实；把握不准时宁可选稳妥。6. 回复用简体中文，除非原聊天明显是其他语言。7. 如果输入里有【聊天对象档案】，请把档案里的信息（关系状态、对方偏好、我的人设、用户平时说话习惯等）融入判断和用词，不要忽略；如果档案里写了敏感点，绝对不要触碰。8. 如果输入里有【用户平时说话风格示例】和【风格要求】，三个选项都要模仿用户的用词、语气、句长和口头禅，像用户本人会说的话，不要照抄示例里的具体内容。';
 
-  const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","job":"职业/学校","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","landmines":"TA 的雷区、介意的事","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
+  const PROFILE_EXTRACT_PROMPT = '你是聊天信息整理助手。请根据用户提供的聊天记录，提取关于聊天对象的信息和用户自己的说话习惯。只输出一个 JSON 对象，不要输出任何解释或 JSON 之外的文字。字段如下，没有依据的字段一律留空字符串，不要编造：{"howMet":"怎么认识的","knownFor":"认识多久","age":"大致年龄","relation":"关系状态，只能是 刚加微信 / 聊得还行 / 暧昧中 / 快确定关系 之一，无法判断就留空","initiative":"平时谁更主动，只能是 我主动 / TA主动 / 差不多 之一，无法判断就留空","callName":"用户怎么称呼 TA","likes":"TA 喜欢什么","dislikes":"TA 不喜欢什么","recent":"TA 最近在忙的事","myVibe":"用户想给 TA 的感觉（沉稳/搞笑/直球等），没有依据就留空","myStyle":"用户平时说话的习惯、用词、口头禅（根据用户发出的消息判断）","sensitive":"敏感或不能提的话题"}。聊天记录里「我：」「自己：」或右侧是用户自己；「TA：」「对方：」或左侧是对方。只提取有明确依据的信息，不确定就留空。';
 
   async function extractProfile() {
     const key = apiKey();
