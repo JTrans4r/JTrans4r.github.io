@@ -176,10 +176,7 @@
   .tiny{font-size:11px;color:var(--muted);}
   .hidden{display:none !important;}
 
-  /* 窄屏不显示小窗按钮，避免手机头部拥挤 */
-  @media (max-width: 699px){
-    #btn-pip{display:none !important;}
-  }
+
   @media (max-width: 520px){
     #status{display:none !important;}
   }
@@ -318,7 +315,7 @@
     ① 先填好接口和 Key（只需填一次）<br>
     ② 把 TA 的话 / 聊天记录贴进来，或选一张截图，点「给我三个回复」<br>
     ③ 点「复制这条」就能去微信里粘贴发送<br>
-    ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；点「安装」或地址栏的安装图标可像 App 一样打开<br>
+    ④ 电脑端 Chrome / Edge：点右上角「小窗」，可以开一个置顶小窗，一边聊一边用；其他浏览器会打开普通小窗（不能置顶）。点「安装」或地址栏的安装图标可像 App 一样打开<br>
     ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」
   </p>
 </div>
@@ -814,10 +811,36 @@
   /* ---------- 置顶小窗（Document Picture-in-Picture） ---------- */
   let pipWin = null;
   function pipSupported() { return 'documentPictureInPicture' in window; }
+  function isDesktopPointer() {
+    try { return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; }
+  }
+  function openFallbackSmall(reason) {
+    // 浏览器不支持置顶小窗时的普通小窗（独立窗口，但不会永远置顶）
+    const url = new URL('./index.html?pip=1', location.href).href;
+    let left = 60, top = 60;
+    try {
+      left = Math.max(0, (window.screenX || 0) + (window.outerWidth || 1000) - 444);
+      top = Math.max(0, (window.screenY || 0) + 80);
+    } catch (e) { /* ignore */ }
+    let win = null;
+    try {
+      win = window.open(url, 'chat-helper-small', 'width=420,height=680,left=' + left + ',top=' + top + ',resizable=yes,scrollbars=yes');
+    } catch (e) { /* ignore */ }
+    if (!win) {
+      toast('小窗被浏览器拦截了：' + reason + '。请在地址栏允许本页弹窗后重试。');
+      return false;
+    }
+    toast(reason + '，已打开普通小窗（不能置顶；电脑版 Chrome / Edge 可置顶）');
+    try { win.focus(); } catch (e) { /* ignore */ }
+    return true;
+  }
   async function openPip() {
-    if (!pipSupported()) { toast('当前浏览器不支持置顶小窗，请用电脑版 Chrome / Edge'); return; }
     if (pipWin && !pipWin.closed) {
       try { pipWin.focus(); } catch { /* ignore */ }
+      return;
+    }
+    if (!pipSupported()) {
+      openFallbackSmall('当前浏览器不支持置顶小窗');
       return;
     }
     try {
@@ -844,7 +867,10 @@
       if (btn) btn.textContent = '小窗已开';
       toast('小窗已打开：可拖动移动，关闭本页也会关闭小窗');
     } catch (e) {
-      toast('小窗打开失败：' + ((e && e.message) || e));
+      const msg = (e && e.message) || String(e);
+      if (!openFallbackSmall('置顶小窗打不开（' + msg + '）')) {
+        toast('小窗打开失败：' + msg);
+      }
     }
   }
 
@@ -934,7 +960,7 @@
     if (d.activeId && d.contacts[d.activeId]) applyContactToForm(d.contacts[d.activeId]);
   })();
   updateStatus();
-  if (pipSupported() && !IS_PIP) $('#btn-pip').classList.remove('hidden');
+  if (!IS_PIP && isDesktopPointer()) $('#btn-pip').classList.remove('hidden');
   if (!IS_PIP && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => { /* 部署环境不支持时忽略 */ });
