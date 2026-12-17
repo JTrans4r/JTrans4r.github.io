@@ -903,21 +903,27 @@
   /* ---------- 时间判断 ---------- */
   function two(n) { return String(n).padStart(2, '0'); }
   function formatHistoryTime(d) {
-    return d.getFullYear() + '/' + two(d.getMonth() + 1) + '/' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
   function formatCurrentTimeText(d) {
     const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
     return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '（星期' + weekdays[d.getDay()] + '）';
   }
   function parseHistoryTimes(history) {
-    const re = /(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[ \t]+(\d{1,2}):(\d{2})/g;
+    const text = String(history || '');
+    const patterns = [
+      /(\d{4})年(\d{1,2})月(\d{1,2})日[ \t]+(\d{1,2}):(\d{2})/g,
+      /(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[ \t]+(\d{1,2}):(\d{2})/g,
+    ];
     const out = [];
-    let m;
-    while ((m = re.exec(String(history || '')))) {
-      const y = Number(m[1]), mo = Number(m[2]), day = Number(m[3]), hh = Number(m[4]), mi = Number(m[5]);
-      const d = new Date(y, mo - 1, day, hh, mi, 0, 0);
-      if (!isNaN(d.getTime()) && d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === day && d.getHours() === hh && d.getMinutes() === mi) {
-        out.push({ date: d, text: m[0] });
+    for (const re of patterns) {
+      let m;
+      while ((m = re.exec(text))) {
+        const y = Number(m[1]), mo = Number(m[2]), day = Number(m[3]), hh = Number(m[4]), mi = Number(m[5]);
+        const d = new Date(y, mo - 1, day, hh, mi, 0, 0);
+        if (!isNaN(d.getTime()) && d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === day && d.getHours() === hh && d.getMinutes() === mi) {
+          out.push({ date: d, text: m[0] });
+        }
       }
     }
     return out;
@@ -925,7 +931,7 @@
   function latestHistoryMessage(history) {
     const lines = String(history || '').split(/\r?\n/);
     while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-    const tsRe = /^\s*\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}[ \t]+\d{1,2}:\d{2}\s*$/;
+    const tsRe = /^\s*\d{4}(?:年\d{1,2}月\d{1,2}日|\/\d{1,2}\/\d{1,2}|-\d{1,2}-\d{1,2})[ \t]+\d{1,2}:\d{2}\s*$/;
     let tsIdx = -1;
     for (let i = lines.length - 1; i >= 0; i--) {
       if (tsRe.test(lines[i])) { tsIdx = i; break; }
