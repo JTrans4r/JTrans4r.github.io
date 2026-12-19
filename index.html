@@ -371,6 +371,9 @@
     ⑤ 手机端：Safari 点「分享」→「添加到主屏幕」；安卓 Chrome 点菜单里的「安装应用 / 添加到主屏幕」<br>
     ⑥ 点对象名（如「小雨 ▾」）会打开对象档案，可以填写对象信息、修改昵称。贴好聊天记录后，点「从聊天记录提取信息」可以直接生成档案草稿；聊天记录里用「我：」写下你说过的话，生成的回复会更像你的语气
   </p>
+  <hr class="sheet-divider">
+  <h2 id="announcement-settings-title"></h2>
+  <div class="hint" id="announcement-settings-text" style="white-space:pre-wrap;line-height:1.85;"></div>
 </div>
 
 <!-- 对象基本信息：全屏页面 -->
@@ -386,7 +389,7 @@
     </div>
 
     <div class="card">
-      <p class="hint" style="margin-top:0;">填得越细，回复越懂 TA。先贴好聊天记录，可以点下面「从聊天记录提取信息」自动填草稿。</p>
+      <p class="hint" style="margin-top:0;">填得越细，回复越懂 TA。先贴好聊天记录，可以点下面「从聊天记录提取信息」自动填草稿。修改会自动保存在本机，返回也不会丢。</p>
 
       <div class="p-title">基本信息</div>
       <div class="profile-grid">
@@ -463,10 +466,20 @@
 <div class="dialog-mask" id="profile-clear-dialog">
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="profile-clear-dialog-title">
     <h2 id="profile-clear-dialog-title">清空基本信息？</h2>
-    <p>将清空当前对象已填写的档案内容（昵称保留）。点「保存基本信息」后生效。</p>
+    <p>将清空当前对象已填写的档案内容（昵称保留），并立即保存。</p>
     <div class="dialog-actions">
       <button class="btn ghost" id="profile-clear-cancel">取消</button>
       <button class="btn primary" id="profile-clear-confirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-mask" id="announcement-dialog">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
+    <h2 id="announcement-title"></h2>
+    <p id="announcement-text" style="white-space:pre-wrap;"></p>
+    <div class="dialog-actions">
+      <button class="btn primary" id="announcement-ok">知道了</button>
     </div>
   </div>
 </div>
@@ -481,6 +494,9 @@
   const MAX_IMAGES = 50;
   let images = [];   // { id, dataUrl } 当前聊天对象的截图
   let displayedContactId = '';   // 这个窗口当前显示的对象，所有保存/清空都只认它
+  let profileContactId = '';   // 正在「基本信息」页编辑的对象，保存只写回这个对象
+  let profileAutosaveTimer = null;
+  let lastContactsSaveError = null;
   const pendingByContact = {};   // contactId -> 正在读取的截图数量
   let imagesLoadToken = 0;
   let loadedImagesForContact = '';
@@ -554,7 +570,21 @@
     } catch { /* ignore */ }
     return { contacts: {}, activeId: '' };
   }
-  function saveContactsData(d) { try { localStorage.setItem(CONTACTS_KEY, JSON.stringify(d)); } catch { /* ignore */ } }
+  function saveContactsData(d) {
+    lastContactsSaveError = null;
+    try {
+      const json = JSON.stringify(d);
+      localStorage.setItem(CONTACTS_KEY, json);
+      if (localStorage.getItem(CONTACTS_KEY) !== json) {
+        lastContactsSaveError = new Error('read-back mismatch');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      lastContactsSaveError = e;
+      return false;
+    }
+  }
   function makeContactId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function currentContact() {
     const d = loadContactsData();
@@ -731,6 +761,8 @@
   function openProfile() {
     const c = ensureContact();
     if (!c) return;
+    profileContactId = loadContactsData().activeId || '';
+    cancelProfileAutosave();
     $('#p-name').value = c.name || '';
     fillProfileForm(c.profile || emptyProfile());
     $('#profile-status').textContent = '';
@@ -739,19 +771,76 @@
     document.body.classList.add('profile-open');
     view.scrollTop = 0;
   }
+  function profileSaveErrorMessage() {
+    const e = lastContactsSaveError;
+    if (e && e.message === 'contact_missing') return '保存失败：当前对象可能已在其他窗口被删除。';
+    const n = e && e.name ? e.name : '';
+    if (n === 'QuotaExceededError' || (e && (e.code === 22 || e.code === 1014))) {
+      return '保存失败：本地存储空间不足。请删除一些聊天记录/对象，或关闭无痕浏览后再试；先不要关闭本页。';
+    }
+    if (n === 'SecurityError') {
+      return '保存失败：当前浏览模式不允许本地保存（例如无痕浏览）。请换用普通浏览窗口后重试。';
+    }
+    return '保存失败：浏览器没有成功写入本地数据。请先不要关闭本页，检查存储空间或是否开了无痕模式后再试。';
+  }
+  function reportProfileSaveError() {
+    $('#profile-status').textContent = profileSaveErrorMessage();
+    toast('基本信息保存失败，请看页面提示');
+  }
+  function persistProfileEdits() {
+    const id = profileContactId;
+    const d = loadContactsData();
+    if (!id || !d.contacts[id]) {
+      lastContactsSaveError = new Error('contact_missing');
+      return false;
+    }
+    d.contacts[id].name = ($('#p-name').value || '').trim() || '未命名对象';
+    d.contacts[id].profile = readProfileForm();
+    d.contacts[id].updatedAt = Date.now();
+    return saveContactsData(d);
+  }
+  function cancelProfileAutosave() {
+    if (profileAutosaveTimer) {
+      clearTimeout(profileAutosaveTimer);
+      profileAutosaveTimer = null;
+    }
+  }
+  function flushProfileAutosave() {
+    cancelProfileAutosave();
+    if (!profileContactId) return true;
+    return persistProfileEdits();
+  }
+  function scheduleProfileAutosave() {
+    if (!profileContactId) return;
+    cancelProfileAutosave();
+    profileAutosaveTimer = setTimeout(() => {
+      profileAutosaveTimer = null;
+      if (!profileContactId) return;
+      if (persistProfileEdits()) {
+        $('#profile-status').textContent = '已自动保存';
+        renderContacts();
+      } else {
+        reportProfileSaveError();
+      }
+    }, 450);
+  }
   function closeProfile() {
+    if (profileContactId) {
+      const ok = flushProfileAutosave();
+      if (!ok) { reportProfileSaveError(); return; }
+      profileContactId = '';
+      renderContacts();
+      toast('已自动保存');
+    }
+    cancelProfileAutosave();
     $('#profile-view').classList.add('hidden');
     document.body.classList.remove('profile-open');
   }
   function saveProfile() {
-    const name = ($('#p-name').value || '').trim() || '未命名对象';
-    saveCurrentToContact();
-    const d = loadContactsData();
-    if (!d.activeId || !d.contacts[d.activeId]) return;
-    d.contacts[d.activeId].name = name;
-    d.contacts[d.activeId].profile = readProfileForm();
-    d.contacts[d.activeId].updatedAt = Date.now();
-    saveContactsData(d);
+    cancelProfileAutosave();
+    if (!profileContactId) return;
+    if (!persistProfileEdits()) { reportProfileSaveError(); return; }
+    profileContactId = '';
     closeProfile();
     renderContacts();
     toast('基本信息已保存');
@@ -760,12 +849,15 @@
     $('#profile-clear-dialog').classList.remove('show');
   }
   function clearProfileFields() {
+    cancelProfileAutosave();
     PROFILE_FIELDS.forEach(f => {
       const el = $(f.id);
       if (el) el.value = '';
     });
-    $('#profile-status').textContent = '已清空档案内容（昵称已保留），点「保存基本信息」后生效。';
-    toast('已清空档案内容，点「保存基本信息」后生效');
+    if (!persistProfileEdits()) { reportProfileSaveError(); return; }
+    $('#profile-status').textContent = '已清空档案内容（昵称保留）。';
+    renderContacts();
+    toast('已清空档案内容');
   }
   function profilePromptText(c) {
     if (!c) return '';
@@ -1094,6 +1186,46 @@
     closeSetup();
     updateStatus();
     toast('已保存');
+  }
+
+  /* ---------- 系统公告 ---------- */
+  const ANNOUNCEMENT_KEY = 'dal-mobile-announcement-seen';
+  const ANNOUNCEMENT_TITLE = '系统公告';
+  const ANNOUNCEMENT_TEXT = [
+    '基本信息保存功能已更新：',
+    '1. 修改基本信息后会自动保存在本机，直接返回也不会丢；切到后台或关闭页面前也会先保存。',
+    '2. 保存失败时会明确提示，不再误报「已保存」；存储恢复后可以重试。',
+    '3. 多窗口 / 多标签页时，基本信息只保存到正在编辑的对象，不会写到其他对象。',
+    '4. 「清空基本信息」点确认后会立即保存。',
+    '5. 新增本公告：打开软件弹出一次；公告内容不变不再弹，内容改变后会再弹一次。',
+    '公告同样显示在设置栏最下方（使用说明下面）。',
+  ].join('\n');
+  function announcementSignature() {
+    return JSON.stringify({ title: ANNOUNCEMENT_TITLE, text: ANNOUNCEMENT_TEXT });
+  }
+  function syncAnnouncementContent() {
+    ['#announcement-title', '#announcement-settings-title'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.textContent = ANNOUNCEMENT_TITLE;
+    });
+    ['#announcement-text', '#announcement-settings-text'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.textContent = ANNOUNCEMENT_TEXT;
+    });
+  }
+  function closeAnnouncement() {
+    const dlg = $('#announcement-dialog');
+    if (!dlg || !dlg.classList.contains('show')) return;
+    try { localStorage.setItem(ANNOUNCEMENT_KEY, announcementSignature()); } catch (e) { /* ignore */ }
+    dlg.classList.remove('show');
+  }
+  function maybeShowAnnouncement() {
+    if (IS_PIP) return;
+    let seen = null;
+    try { seen = localStorage.getItem(ANNOUNCEMENT_KEY); } catch (e) { /* ignore */ }
+    if (seen === announcementSignature()) return;
+    const dlg = $('#announcement-dialog');
+    if (dlg) dlg.classList.add('show');
   }
 
   /* ---------- 图片 ---------- */
@@ -1765,6 +1897,14 @@
   $('#profile-clear-cancel').addEventListener('click', closeProfileClearDialog);
   $('#profile-clear-confirm').addEventListener('click', () => { clearProfileFields(); closeProfileClearDialog(); });
   $('#profile-clear-dialog').addEventListener('click', (e) => { if (e.target === $('#profile-clear-dialog')) closeProfileClearDialog(); });
+  $('#announcement-ok').addEventListener('click', closeAnnouncement);
+  $('#announcement-dialog').addEventListener('click', (e) => { if (e.target === $('#announcement-dialog')) closeAnnouncement(); });
+  $('#profile-view').addEventListener('input', scheduleProfileAutosave);
+  $('#profile-view').addEventListener('change', scheduleProfileAutosave);
+  window.addEventListener('pagehide', flushProfileAutosave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushProfileAutosave();
+  });
   $('#style-learn').addEventListener('change', (e) => {
     try { localStorage.setItem(STYLELEARN_KEY, e.target.checked ? '1' : '0'); } catch { /* ignore */ }
     updateStyleHint();
@@ -1812,7 +1952,7 @@
   });
   $('#file-photo').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   $('#image-viewer').addEventListener('click', closeImageViewer);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeImageViewer(); closeClearDialog(); closeProfileClearDialog(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAnnouncement(); closeImageViewer(); closeClearDialog(); closeProfileClearDialog(); } });
   $('#go').addEventListener('click', generate);
   function closeClearDialog() {
     $('#clear-dialog').classList.remove('show');
@@ -1852,6 +1992,8 @@
   applyStyleLearn(styleLearnOn());
   applyFeatureToggles();
   renderContacts();
+  syncAnnouncementContent();
+  setTimeout(maybeShowAnnouncement, 450);
   (function initContact() {
     const d = loadContactsData();
     if (d.activeId && d.contacts[d.activeId]) applyContactToForm(d.contacts[d.activeId]);
